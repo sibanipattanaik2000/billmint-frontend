@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -149,17 +148,29 @@ export default function NewPurchasePage() {
 
         if (!active) return;
 
-        setSuppliers(
-          (supplierResponse.data ?? []).filter(
-            (supplier: Supplier) =>
-              !supplier.status || supplier.status === "ACTIVE",
-          ),
+        const activeSuppliers = (supplierResponse.data ?? []).filter(
+          (supplier: Supplier) =>
+            !supplier.status || supplier.status === "ACTIVE",
         );
+
+        setSuppliers(activeSuppliers);
+
+        const requestedSupplierId = new URLSearchParams(
+          window.location.search,
+        ).get("supplier");
+
+        if (
+          requestedSupplierId &&
+          activeSuppliers.some(
+            (supplier: Supplier) => supplier.id === requestedSupplierId,
+          )
+        ) {
+          setSupplierId(requestedSupplierId);
+        }
 
         setInventory(
           (itemResponse.data ?? []).filter(
-            (item: InventoryItem) =>
-              !item.status || item.status === "ACTIVE",
+            (item: InventoryItem) => !item.status || item.status === "ACTIVE",
           ),
         );
       } catch (error) {
@@ -219,8 +230,7 @@ export default function NewPurchasePage() {
 
           const findByName = (name: string) =>
             inventory.find(
-              (item) =>
-                item.name.toLowerCase() === name.trim().toLowerCase(),
+              (item) => item.name.toLowerCase() === name.trim().toLowerCase(),
             );
 
           const applyItem = (item: InventoryItem | undefined) => {
@@ -256,14 +266,17 @@ export default function NewPurchasePage() {
           if (field === "itemCode") {
             const selected = inventory.find(
               (item) =>
-                item.sku?.toLowerCase() ===
-                String(value).trim().toLowerCase(),
+                item.sku?.toLowerCase() === String(value).trim().toLowerCase(),
             );
 
             if (selected) applyItem(selected);
           }
 
-          if (field === "qty" || field === "price" || field === "discountPercent") {
+          if (
+            field === "qty" ||
+            field === "price" ||
+            field === "discountPercent"
+          ) {
             const gross =
               Math.max(0, Number(updated.qty) || 0) *
               Math.max(0, Number(updated.price) || 0);
@@ -291,9 +304,7 @@ export default function NewPurchasePage() {
 
   const removeRow = (rowId: string) => {
     setRows((current) =>
-      current.length > 1
-        ? current.filter((row) => row.id !== rowId)
-        : current,
+      current.length > 1 ? current.filter((row) => row.id !== rowId) : current,
     );
   };
 
@@ -342,9 +353,7 @@ export default function NewPurchasePage() {
       }
 
       if (!Number.isFinite(discount) || discount < 0 || discount > 100) {
-        setSaveError(
-          `Discount for "${name}" must be between 0% and 100%.`,
-        );
+        setSaveError(`Discount for "${name}" must be between 0% and 100%.`);
         return;
       }
 
@@ -415,9 +424,7 @@ export default function NewPurchasePage() {
     const notes = [
       billingName.trim() ? `Billing name: ${billingName.trim()}` : "",
       phone.trim() ? `Phone: ${phone.trim()}` : "",
-      billingAddress.trim()
-        ? `Billing address: ${billingAddress.trim()}`
-        : "",
+      billingAddress.trim() ? `Billing address: ${billingAddress.trim()}` : "",
       shippingAddress.trim()
         ? `Shipping address: ${shippingAddress.trim()}`
         : "",
@@ -478,9 +485,7 @@ export default function NewPurchasePage() {
     <div className="flex min-h-full flex-1 flex-col bg-white">
       <div className="flex items-center justify-between border-b px-6 py-4">
         <div>
-          <h1 className="text-xl font-semibold text-gray-800">
-            New Purchase
-          </h1>
+          <h1 className="text-xl font-semibold text-gray-800">New Purchase</h1>
           <p className="mt-1 text-sm text-gray-500">
             Record supplier purchases and update inventory.
           </p>

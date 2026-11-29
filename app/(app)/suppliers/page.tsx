@@ -4,6 +4,68 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, formatINR } from "@/lib/api";
 
+interface SupplierTransfer {
+  id: string;
+  status: string;
+  transferNumber: string;
+  dispatchedAt?: string | null;
+  receivedAt?: string | null;
+  fromBusiness?: {
+    id: string;
+    name: string;
+    storeCode: string;
+  } | null;
+  toBusiness?: {
+    id: string;
+    name: string;
+    storeCode: string;
+  } | null;
+}
+
+interface SupplierInventoryUnit {
+  id: string;
+  businessId: string;
+  itemCode?: string | null;
+  serialNumber?: string | null;
+  imei?: string | null;
+  barcode?: string | null;
+  status: string;
+  business?: {
+    id: string;
+    name: string;
+    storeCode: string;
+  } | null;
+  transferHistory?: Array<{
+    id: string;
+    status: string;
+    receivedAt?: string | null;
+    transferItem?: {
+      transfer?: SupplierTransfer | null;
+    } | null;
+  }>;
+}
+
+interface SupplierPurchaseItem {
+  id: string;
+  itemName: string;
+  quantity: number | string;
+  unit?: string | null;
+  rate: number | string;
+  amount: number | string;
+  item?: {
+    id: string;
+    name: string;
+    sku?: string | null;
+    modelName?: string | null;
+    deviceCode?: string | null;
+    imageUrl?: string | null;
+    trackSerial?: boolean;
+    brand?: { name: string } | null;
+    category?: { name: string } | null;
+  } | null;
+  inventoryUnits?: SupplierInventoryUnit[];
+}
+
 interface Purchase {
   id: string;
   billNumber?: string | null;
@@ -12,6 +74,7 @@ interface Purchase {
   grandTotal?: number | string | null;
   paidAmount?: number | string | null;
   balanceAmount?: number | string | null;
+  items?: SupplierPurchaseItem[];
 }
 
 interface Supplier {
@@ -29,6 +92,22 @@ interface Supplier {
   payable?: number | string | null;
   totalPurchase?: number | string | null;
   purchases?: Purchase[];
+  totalBills?: number;
+  totalPurchasedUnits?: number;
+  trackedUnits?: number;
+  storeDistribution?: Array<{
+    businessId: string;
+    storeName: string;
+    storeCode: string;
+    totalUnits: number;
+    available: number;
+    sold: number;
+    inTransit: number;
+    returned: number;
+    damaged: number;
+    lost: number;
+    reserved: number;
+  }>;
 }
 
 function amount(value: number | string | null | undefined): number {
@@ -53,8 +132,9 @@ export default function SuppliersPage() {
   const router = useRouter();
 
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const [selectedSupplier, setSelectedSupplier] =
-    useState<Supplier | null>(null);
+  const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(
+    null,
+  );
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -86,9 +166,7 @@ export default function SuppliersPage() {
       });
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load suppliers.",
+        err instanceof Error ? err.message : "Unable to load suppliers.",
       );
       setSuppliers([]);
       setSelectedSupplier(null);
@@ -98,9 +176,12 @@ export default function SuppliersPage() {
   }, [search]);
 
   useEffect(() => {
-    const timeout = setTimeout(() => {
-      void loadSuppliers();
-    }, search.trim() ? 300 : 0);
+    const timeout = setTimeout(
+      () => {
+        void loadSuppliers();
+      },
+      search.trim() ? 300 : 0,
+    );
 
     return () => clearTimeout(timeout);
   }, [loadSuppliers, search]);
@@ -118,9 +199,7 @@ export default function SuppliersPage() {
       );
     } catch (err) {
       setDetailError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load supplier details.",
+        err instanceof Error ? err.message : "Unable to load supplier details.",
       );
     } finally {
       setDetailLoading(false);
@@ -134,7 +213,8 @@ export default function SuppliersPage() {
   }, [selectedSupplier?.id, loadSupplierDetails]);
 
   const totalPayable = suppliers.reduce(
-    (sum, supplier) => sum + amount(supplier.payable ?? supplier.currentBalance),
+    (sum, supplier) =>
+      sum + amount(supplier.payable ?? supplier.currentBalance),
     0,
   );
 
@@ -142,7 +222,37 @@ export default function SuppliersPage() {
     (sum, supplier) => sum + amount(supplier.totalPurchase),
     0,
   );
+  const storeDistribution = selectedSupplier?.storeDistribution ?? [];
 
+  const totalTrackedDevices = storeDistribution.reduce(
+    (sum, store) => sum + store.totalUnits,
+    0,
+  );
+
+  const getUnitStatusLabel = (status: string) => status.replaceAll("_", " ");
+
+  const getTransferRoute = (unit: SupplierInventoryUnit) => {
+    return (unit.transferHistory ?? [])
+      .map((history) => {
+        const transfer = history.transferItem?.transfer;
+
+        if (!transfer) return null;
+
+        const from =
+          transfer.fromBusiness?.storeCode ||
+          transfer.fromBusiness?.name ||
+          "Source";
+
+        const to =
+          transfer.toBusiness?.storeCode ||
+          transfer.toBusiness?.name ||
+          "Destination";
+
+        return `${from} → ${to}`;
+      })
+      .filter(Boolean)
+      .join(" → ");
+  };
   const handleSelectSupplier = (supplier: Supplier) => {
     setDetailError("");
     setSelectedSupplier(supplier);
@@ -159,7 +269,7 @@ export default function SuppliersPage() {
 
             <button
               type="button"
-              onClick={() => router.push("/parties/new?type=Supplier")}
+              onClick={() => router.push("/customers/new?type=Supplier")}
               className="rounded bg-orange-500 px-3 py-1.5 text-sm text-white hover:bg-orange-600"
             >
               + Add Supplier
@@ -176,9 +286,7 @@ export default function SuppliersPage() {
               aria-label="Search suppliers"
             />
 
-            <span className="absolute left-2.5 top-2 text-gray-400">
-              🔍
-            </span>
+            <span className="absolute left-2.5 top-2 text-gray-400">🔍</span>
           </div>
         </div>
 
@@ -187,14 +295,14 @@ export default function SuppliersPage() {
           <div>
             <div className="text-xs text-gray-500">Total Payable</div>
             <div className="font-semibold text-red-500">
-              {formatINR(totalPayable)}
+              {error ? "—" : formatINR(totalPayable)}{" "}
             </div>
           </div>
 
           <div>
             <div className="text-xs text-gray-500">Total Purchase</div>
             <div className="font-semibold">
-              {formatINR(totalPurchase)}
+              {error ? "—" : formatINR(totalPurchase)}
             </div>
           </div>
         </div>
@@ -234,9 +342,7 @@ export default function SuppliersPage() {
                   key={supplier.id}
                   onClick={() => handleSelectSupplier(supplier)}
                   className={`w-full border-b px-4 py-3 text-left transition-colors hover:bg-blue-50 ${
-                    selectedSupplier?.id === supplier.id
-                      ? "bg-blue-50"
-                      : ""
+                    selectedSupplier?.id === supplier.id ? "bg-blue-50" : ""
                   }`}
                 >
                   <div className="break-words text-sm font-medium">
@@ -324,22 +430,252 @@ export default function SuppliersPage() {
                 <div className="mb-1 text-sm text-red-700">To Pay</div>
                 <div className="text-2xl font-bold text-red-700">
                   {formatINR(
-                    selectedSupplier.payable ??
-                      selectedSupplier.currentBalance,
+                    selectedSupplier.payable ?? selectedSupplier.currentBalance,
                   )}
                 </div>
               </div>
 
               <div className="rounded-lg border border-blue-100 bg-blue-50 p-4">
-                <div className="mb-1 text-sm text-blue-700">
-                  Total Purchase
-                </div>
+                <div className="mb-1 text-sm text-blue-700">Total Purchase</div>
                 <div className="text-2xl font-bold text-blue-700">
                   {formatINR(selectedSupplier.totalPurchase)}
                 </div>
               </div>
             </div>
 
+            {/* PURCHASED STOCK & STORE DISTRIBUTION */}
+
+            <section className="mb-8">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-semibold">
+                    Purchased Stock & Store Distribution
+                  </h3>
+                  <p className="mt-1 text-xs text-gray-500">
+                    Track products purchased from this supplier and their
+                    current location across your stores.
+                  </p>
+                </div>
+
+                <div className="text-right">
+                  <div className="text-xs text-gray-500">Tracked devices</div>
+                  <div className="text-xl font-bold">{totalTrackedDevices}</div>
+                </div>
+              </div>
+
+              {/* Store-wise summary */}
+
+              <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {storeDistribution.map((store) => (
+                  <div
+                    key={store.businessId}
+                    className="rounded-lg border bg-white p-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="font-semibold">{store.storeName}</div>
+
+                      <span className="rounded bg-blue-50 px-2 py-1 text-xs text-blue-700">
+                        {store.storeCode}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 text-2xl font-bold">
+                      {store.totalUnits}
+                    </div>
+
+                    <div className="text-xs text-gray-500">
+                      Devices currently assigned to this store
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                      <div className="rounded bg-green-50 p-2">
+                        <div className="text-green-700">Available</div>
+                        <strong>{store.available}</strong>
+                      </div>
+
+                      <div className="rounded bg-gray-50 p-2">
+                        <div className="text-gray-600">Sold</div>
+                        <strong>{store.sold}</strong>
+                      </div>
+
+                      <div className="rounded bg-amber-50 p-2">
+                        <div className="text-amber-700">In transit</div>
+                        <strong>{store.inTransit}</strong>
+                      </div>
+
+                      <div className="rounded bg-red-50 p-2">
+                        <div className="text-red-700">Damaged / Lost</div>
+                        <strong>{store.damaged + store.lost}</strong>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+
+                {storeDistribution.length === 0 && (
+                  <div className="col-span-full rounded-lg border border-dashed p-6 text-center text-sm text-gray-400">
+                    No serialized stock distribution available yet.
+                  </div>
+                )}
+              </div>
+
+              {/* Purchase-wise products */}
+
+              <div className="space-y-4">
+                {(selectedSupplier.purchases ?? []).map((purchase) => (
+                  <div
+                    key={purchase.id}
+                    className="overflow-hidden rounded-lg border"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-gray-50 p-4">
+                      <div>
+                        <div className="font-semibold">
+                          Bill: {purchase.billNumber || "—"}
+                        </div>
+
+                        <div className="mt-1 text-xs text-gray-500">
+                          {displayDate(purchase.date)}
+                          {" • "}
+                          {purchase.status || "—"}
+                        </div>
+                      </div>
+
+                      <div className="text-right">
+                        <div className="text-xs text-gray-500">
+                          Purchase amount
+                        </div>
+                        <div className="font-semibold">
+                          {formatINR(purchase.grandTotal)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="divide-y">
+                      {(purchase.items ?? []).map((line) => (
+                        <div key={line.id} className="p-4">
+                          <div className="flex flex-wrap justify-between gap-3">
+                            <div>
+                              <div className="font-semibold">
+                                {line.item?.name || line.itemName}
+                              </div>
+
+                              <div className="mt-1 text-xs text-gray-500">
+                                {line.item?.brand?.name || ""}
+                                {line.item?.modelName
+                                  ? ` • ${line.item.modelName}`
+                                  : ""}
+                                {line.item?.sku
+                                  ? ` • SKU: ${line.item.sku}`
+                                  : ""}
+                              </div>
+                            </div>
+
+                            <div className="text-sm text-right">
+                              <div className="font-semibold">
+                                Qty: {amount(line.quantity)}{" "}
+                                {line.unit || "PCS"}
+                              </div>
+
+                              <div className="text-xs text-gray-500">
+                                {formatINR(line.amount)}
+                              </div>
+                            </div>
+                          </div>
+
+                          {(line.inventoryUnits ?? []).length > 0 ? (
+                            <div className="mt-4 overflow-x-auto rounded border">
+                              <table className="w-full min-w-[750px] text-left text-xs">
+                                <thead className="bg-gray-50 text-gray-500">
+                                  <tr>
+                                    <th className="p-3">IMEI / Serial</th>
+                                    <th className="p-3">Item Code</th>
+                                    <th className="p-3">Barcode</th>
+                                    <th className="p-3">Current Store</th>
+                                    <th className="p-3">Status</th>
+                                    <th className="p-3">Transfer History</th>
+                                  </tr>
+                                </thead>
+
+                                <tbody className="divide-y">
+                                  {(line.inventoryUnits ?? []).map((unit) => {
+                                    const pendingTransfer = [
+                                      ...(unit.transferHistory ?? []),
+                                    ]
+                                      .reverse()
+                                      .find(
+                                        (history) =>
+                                          history.status === "PENDING",
+                                      );
+
+                                    const pendingDestination =
+                                      pendingTransfer?.transferItem?.transfer
+                                        ?.toBusiness;
+
+                                    return (
+                                      <tr key={unit.id}>
+                                        <td className="p-3 font-mono">
+                                          {unit.imei ||
+                                            unit.serialNumber ||
+                                            "—"}
+                                        </td>
+
+                                        <td className="p-3">
+                                          {unit.itemCode || "—"}
+                                        </td>
+
+                                        <td className="p-3">
+                                          {unit.barcode || "—"}
+                                        </td>
+
+                                        <td className="p-3">
+                                          <div className="font-medium">
+                                            {pendingDestination
+                                              ? `${unit.business?.storeCode || unit.business?.name} → ${pendingDestination.storeCode || pendingDestination.name}`
+                                              : unit.business?.name || "—"}
+                                          </div>
+
+                                          {pendingDestination && (
+                                            <div className="mt-1 text-amber-600">
+                                              Awaiting receipt
+                                            </div>
+                                          )}
+                                        </td>
+
+                                        <td className="p-3">
+                                          <span className="rounded bg-gray-100 px-2 py-1">
+                                            {getUnitStatusLabel(unit.status)}
+                                          </span>
+                                        </td>
+
+                                        <td className="p-3">
+                                          {getTransferRoute(unit) ||
+                                            "Original purchase"}
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          ) : (
+                            <div className="mt-3 rounded bg-amber-50 p-3 text-xs text-amber-800">
+                              This purchase line has no individual device
+                              records. Its quantity is recorded, but individual
+                              IMEI and supplier-to-store tracing is unavailable.
+                            </div>
+                          )}
+                        </div>
+                      ))}
+
+                      {(purchase.items ?? []).length === 0 && (
+                        <div className="p-4 text-sm text-gray-400">
+                          No purchase line details available.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
             {/* Supplier Details */}
             <div className="mb-8 space-y-4 text-sm">
               <h3 className="font-semibold">Supplier Details</h3>
@@ -388,9 +724,7 @@ export default function SuppliersPage() {
                 <h3 className="font-semibold">Recent Purchases</h3>
 
                 {detailLoading && (
-                  <span className="text-xs text-gray-500">
-                    Refreshing...
-                  </span>
+                  <span className="text-xs text-gray-500">Refreshing...</span>
                 )}
               </div>
 

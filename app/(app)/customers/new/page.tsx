@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -53,10 +52,7 @@ export default function AddPartyPage() {
       return "Enter a valid 10-digit Indian mobile number.";
     }
 
-    if (
-      email.trim() &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-    ) {
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       return "Enter a valid email address.";
     }
 
@@ -73,10 +69,7 @@ export default function AddPartyPage() {
 
     const normalizedPan = pan.trim().toUpperCase();
 
-    if (
-      normalizedPan &&
-      !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(normalizedPan)
-    ) {
+    if (normalizedPan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(normalizedPan)) {
       return "Enter a valid PAN.";
     }
 
@@ -101,11 +94,7 @@ export default function AddPartyPage() {
     if (type === "Customer") {
       const limit = Number(creditLimit);
 
-      if (
-        creditLimit.trim() === "" ||
-        !Number.isFinite(limit) ||
-        limit < 0
-      ) {
+      if (creditLimit.trim() === "" || !Number.isFinite(limit) || limit < 0) {
         return "Credit limit must be zero or greater.";
       }
 
@@ -117,11 +106,7 @@ export default function AddPartyPage() {
     if (paymentTerms.trim()) {
       const days = Number(paymentTerms);
 
-      if (
-        !Number.isInteger(days) ||
-        days < 0 ||
-        days > 3650
-      ) {
+      if (!Number.isInteger(days) || days < 0 || days > 3650) {
         return "Payment terms must be a whole number between 0 and 3650 days.";
       }
     }
@@ -164,8 +149,7 @@ export default function AddPartyPage() {
       state: state.trim(),
       pinCode: pinCode.trim(),
       openingBalance: Number(openingBalance),
-      paymentTerms:
-        paymentTerms.trim() === "" ? null : Number(paymentTerms),
+      paymentTerms: paymentTerms.trim() === "" ? null : Number(paymentTerms),
       notes: notes.trim(),
     };
 
@@ -179,7 +163,7 @@ export default function AddPartyPage() {
         await api.createSupplier(commonPayload);
       }
 
-      router.push("/customers");
+      router.push(type === "Supplier" ? "/suppliers" : "/customers");
       router.refresh();
     } catch (err) {
       setError(
@@ -200,19 +184,14 @@ export default function AddPartyPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white">
       <div className="border-b px-6 py-4">
-        <h1 className="text-xl font-semibold text-gray-900">
-          Add {type}
-        </h1>
+        <h1 className="text-xl font-semibold text-gray-900">Add {type}</h1>
 
         <p className="mt-1 text-sm text-gray-500">
           Create a {type.toLowerCase()} record for your business.
         </p>
       </div>
 
-      <form
-        onSubmit={handleSave}
-        className="min-h-0 flex-1 overflow-y-auto"
-      >
+      <form onSubmit={handleSave} className="min-h-0 flex-1 overflow-y-auto">
         <div className="max-w-5xl space-y-8 p-6">
           {error && (
             <div
@@ -238,9 +217,7 @@ export default function AddPartyPage() {
 
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               <div>
-                <label className={labelClass}>
-                  Record Type *
-                </label>
+                <label className={labelClass}>Record Type *</label>
                 <select
                   value={type}
                   onChange={(event) => {
@@ -259,9 +236,7 @@ export default function AddPartyPage() {
               </div>
 
               <div>
-                <label className={labelClass}>
-                  {type} Name *
-                </label>
+                <label className={labelClass}>{type} Name *</label>
                 <input
                   required
                   maxLength={200}
@@ -333,9 +308,7 @@ export default function AddPartyPage() {
                 <input
                   maxLength={10}
                   value={pan}
-                  onChange={(event) =>
-                    setPan(event.target.value.toUpperCase())
-                  }
+                  onChange={(event) => setPan(event.target.value.toUpperCase())}
                   placeholder="10-character PAN"
                   className={fieldClass}
                   disabled={saving}
@@ -488,7 +461,9 @@ export default function AddPartyPage() {
           <div className="flex flex-wrap justify-end gap-3 border-t pt-5">
             <button
               type="button"
-              onClick={() => router.push("/customers")}
+              onClick={() =>
+                router.push(type === "Supplier" ? "/suppliers" : "/customers")
+              }
               disabled={saving}
               className="rounded-md border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
             >
