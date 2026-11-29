@@ -674,7 +674,6 @@ export default function ItemsPage() {
                 <div className="mt-2 text-lg font-semibold text-slate-900">
                   {formatINR(toNumber(selectedItem.salePrice))}
                 </div>
-                <div className="mt-1 text-xs text-slate-500">Selling price</div>
               </div>
 
               <div className="rounded-lg border border-slate-200 bg-white p-4">
@@ -684,7 +683,6 @@ export default function ItemsPage() {
                 <div className="mt-2 text-lg font-semibold text-slate-900">
                   {formatINR(toNumber(selectedItem.purchasePrice))}
                 </div>
-                <div className="mt-1 text-xs text-slate-500">Cost price</div>
               </div>
 
               <div className="rounded-lg border border-slate-200 bg-white p-4">
@@ -697,9 +695,6 @@ export default function ItemsPage() {
                     ? ` ${selectedItem.unit.shortName}`
                     : ""}
                 </div>
-                <div className="mt-1 text-xs text-slate-500">
-                  Minimum: {toNumber(selectedItem.minimumStock)}
-                </div>
               </div>
 
               <div className="rounded-lg border border-slate-200 bg-white p-4">
@@ -708,9 +703,6 @@ export default function ItemsPage() {
                 </div>
                 <div className="mt-2 text-lg font-semibold text-slate-900">
                   {formatINR(stockValue)}
-                </div>
-                <div className="mt-1 text-xs text-slate-500">
-                  Current stock × purchase price
                 </div>
               </div>
             </div>
