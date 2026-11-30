@@ -38,6 +38,7 @@ interface SupplierInventoryUnit {
   transferHistory?: Array<{
     id: string;
     status: string;
+    createdAt?: string;
     receivedAt?: string | null;
     transferItem?: {
       transfer?: SupplierTransfer | null;
@@ -107,6 +108,10 @@ interface Supplier {
     damaged: number;
     lost: number;
     reserved: number;
+    dispatched: number;
+    received: number;
+    pending: number;
+    lastDispatchedAt?: string | null;
   }>;
 }
 
@@ -224,8 +229,8 @@ export default function SuppliersPage() {
   );
   const storeDistribution = selectedSupplier?.storeDistribution ?? [];
 
-  const totalTrackedDevices = storeDistribution.reduce(
-    (sum, store) => sum + store.totalUnits,
+  const totalDispatchedUnits = storeDistribution.reduce(
+    (sum, store) => sum + store.dispatched,
     0,
   );
 
@@ -452,14 +457,17 @@ export default function SuppliersPage() {
                     Purchased Stock & Store Distribution
                   </h3>
                   <p className="mt-1 text-xs text-gray-500">
-                    Track products purchased from this supplier and their
-                    current location across your stores.
+                    Track every dispatch from the original supplier purchase to
+                    each destination store, including previous transfers and
+                    pending receipts
                   </p>
                 </div>
 
                 <div className="text-right">
-                  <div className="text-xs text-gray-500">Tracked devices</div>
-                  <div className="text-xl font-bold">{totalTrackedDevices}</div>
+                  <div className="text-xs text-gray-500">Total dispatches</div>
+                  <div className="text-xl font-bold">
+                    {totalDispatchedUnits}
+                  </div>
                 </div>
               </div>
 
@@ -473,47 +481,41 @@ export default function SuppliersPage() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="font-semibold">{store.storeName}</div>
-
                       <span className="rounded bg-blue-50 px-2 py-1 text-xs text-blue-700">
                         {store.storeCode}
                       </span>
                     </div>
 
                     <div className="mt-3 text-2xl font-bold">
-                      {store.totalUnits}
+                      {store.dispatched}
                     </div>
-
                     <div className="text-xs text-gray-500">
-                      Devices currently assigned to this store
+                      Total devices dispatched here
                     </div>
 
                     <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                       <div className="rounded bg-green-50 p-2">
-                        <div className="text-green-700">Available</div>
-                        <strong>{store.available}</strong>
-                      </div>
-
-                      <div className="rounded bg-gray-50 p-2">
-                        <div className="text-gray-600">Sold</div>
-                        <strong>{store.sold}</strong>
+                        <div className="text-green-700">Received</div>
+                        <strong>{store.received}</strong>
                       </div>
 
                       <div className="rounded bg-amber-50 p-2">
-                        <div className="text-amber-700">In transit</div>
-                        <strong>{store.inTransit}</strong>
-                      </div>
-
-                      <div className="rounded bg-red-50 p-2">
-                        <div className="text-red-700">Damaged / Lost</div>
-                        <strong>{store.damaged + store.lost}</strong>
+                        <div className="text-amber-700">Pending receipt</div>
+                        <strong>{store.pending}</strong>
                       </div>
                     </div>
+
+                    {store.lastDispatchedAt && (
+                      <div className="mt-3 text-xs text-gray-500">
+                        Last dispatch: {displayDate(store.lastDispatchedAt)}
+                      </div>
+                    )}
                   </div>
                 ))}
 
                 {storeDistribution.length === 0 && (
                   <div className="col-span-full rounded-lg border border-dashed p-6 text-center text-sm text-gray-400">
-                    No serialized stock distribution available yet.
+                    No stock transfers recorded for this supplier yet.
                   </div>
                 )}
               </div>
@@ -583,7 +585,7 @@ export default function SuppliersPage() {
 
                           {(line.inventoryUnits ?? []).length > 0 ? (
                             <div className="mt-4 overflow-x-auto rounded border">
-                              <table className="w-full min-w-[750px] text-left text-xs">
+                              <table className="w-full min-w-[950px] text-left text-xs">
                                 <thead className="bg-gray-50 text-gray-500">
                                   <tr>
                                     <th className="p-3">IMEI / Serial</th>
@@ -597,9 +599,25 @@ export default function SuppliersPage() {
 
                                 <tbody className="divide-y">
                                   {(line.inventoryUnits ?? []).map((unit) => {
-                                    const pendingTransfer = [
+                                    const transferHistory = [
                                       ...(unit.transferHistory ?? []),
-                                    ]
+                                    ].sort(
+                                      (a, b) =>
+                                        new Date(
+                                          a.transferItem?.transfer
+                                            ?.dispatchedAt ??
+                                            a.createdAt ??
+                                            0,
+                                        ).getTime() -
+                                        new Date(
+                                          b.transferItem?.transfer
+                                            ?.dispatchedAt ??
+                                            b.createdAt ??
+                                            0,
+                                        ).getTime(),
+                                    );
+
+                                    const pendingTransfer = [...transferHistory]
                                       .reverse()
                                       .find(
                                         (history) =>
@@ -611,7 +629,7 @@ export default function SuppliersPage() {
                                         ?.toBusiness;
 
                                     return (
-                                      <tr key={unit.id}>
+                                      <tr key={unit.id} className="align-top">
                                         <td className="p-3 font-mono">
                                           {unit.imei ||
                                             unit.serialNumber ||
@@ -629,13 +647,14 @@ export default function SuppliersPage() {
                                         <td className="p-3">
                                           <div className="font-medium">
                                             {pendingDestination
-                                              ? `${unit.business?.storeCode || unit.business?.name} → ${pendingDestination.storeCode || pendingDestination.name}`
+                                              ? `${unit.business?.storeCode || unit.business?.name || "—"} → ${pendingDestination.storeCode || pendingDestination.name}`
                                               : unit.business?.name || "—"}
                                           </div>
 
                                           {pendingDestination && (
                                             <div className="mt-1 text-amber-600">
-                                              Awaiting receipt
+                                              Awaiting receipt at{" "}
+                                              {pendingDestination.name}
                                             </div>
                                           )}
                                         </td>
@@ -647,8 +666,94 @@ export default function SuppliersPage() {
                                         </td>
 
                                         <td className="p-3">
-                                          {getTransferRoute(unit) ||
-                                            "Original purchase"}
+                                          {transferHistory.length > 0 ? (
+                                            <div className="space-y-3">
+                                              {transferHistory.map(
+                                                (history) => {
+                                                  const transfer =
+                                                    history.transferItem
+                                                      ?.transfer;
+
+                                                  if (!transfer) return null;
+
+                                                  const fromStore =
+                                                    transfer.fromBusiness
+                                                      ?.storeCode ||
+                                                    transfer.fromBusiness
+                                                      ?.name ||
+                                                    "Unknown";
+
+                                                  const toStore =
+                                                    transfer.toBusiness
+                                                      ?.storeCode ||
+                                                    transfer.toBusiness?.name ||
+                                                    "Unknown";
+
+                                                  const isReceived =
+                                                    history.status ===
+                                                    "RECEIVED";
+
+                                                  return (
+                                                    <div
+                                                      key={history.id}
+                                                      className="rounded-md border border-gray-200 bg-gray-50 p-2"
+                                                    >
+                                                      <div className="font-semibold text-gray-800">
+                                                        {
+                                                          transfer.transferNumber
+                                                        }
+                                                      </div>
+
+                                                      <div className="mt-1 font-medium text-gray-700">
+                                                        {fromStore} → {toStore}
+                                                      </div>
+
+                                                      <div className="mt-1 text-gray-500">
+                                                        Dispatched:{" "}
+                                                        {transfer.dispatchedAt
+                                                          ? new Date(
+                                                              transfer.dispatchedAt,
+                                                            ).toLocaleDateString(
+                                                              "en-IN",
+                                                            )
+                                                          : "—"}
+                                                      </div>
+
+                                                      <div className="mt-1">
+                                                        <span
+                                                          className={
+                                                            isReceived
+                                                              ? "rounded bg-green-100 px-2 py-1 text-green-700"
+                                                              : "rounded bg-amber-100 px-2 py-1 text-amber-700"
+                                                          }
+                                                        >
+                                                          {isReceived
+                                                            ? "Received"
+                                                            : "Awaiting receipt"}
+                                                        </span>
+                                                      </div>
+
+                                                      {isReceived &&
+                                                        history.receivedAt && (
+                                                          <div className="mt-1 text-gray-500">
+                                                            Received:{" "}
+                                                            {new Date(
+                                                              history.receivedAt,
+                                                            ).toLocaleDateString(
+                                                              "en-IN",
+                                                            )}
+                                                          </div>
+                                                        )}
+                                                    </div>
+                                                  );
+                                                },
+                                              )}
+                                            </div>
+                                          ) : (
+                                            <span className="text-gray-400">
+                                              Original purchase — no transfers
+                                            </span>
+                                          )}
                                         </td>
                                       </tr>
                                     );
@@ -660,7 +765,7 @@ export default function SuppliersPage() {
                             <div className="mt-3 rounded bg-amber-50 p-3 text-xs text-amber-800">
                               This purchase line has no individual device
                               records. Its quantity is recorded, but individual
-                              IMEI and supplier-to-store tracing is unavailable.
+                              IMEI and supplier-to-store tracing is unavailable
                             </div>
                           )}
                         </div>
