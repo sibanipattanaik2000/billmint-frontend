@@ -47,7 +47,10 @@ function buildQuery(params?: Record<string, QueryValue>): string {
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
 
-  if (!headers.has("Content-Type")) {
+  const isFormData =
+    typeof FormData !== "undefined" && options.body instanceof FormData;
+
+  if (!headers.has("Content-Type") && !isFormData) {
     headers.set("Content-Type", "application/json");
   }
 
@@ -374,7 +377,40 @@ export const api = {
     request<PaginatedResponse<any>>(`/items${buildQuery(params)}`),
 
   item: (id: string) => request<ApiSuccess<any>>(`/items/${id}`),
+  itemMasters: () =>
+    request<
+      ApiSuccess<{
+        units: Array<{
+          id: string;
+          name: string;
+          shortName: string;
+        }>;
+        categories: Array<{
+          id: string;
+          name: string;
+          parentId: string | null;
+        }>;
+        brands: Array<{
+          id: string;
+          name: string;
+        }>;
+      }>
+    >("/item-masters"),
 
+  uploadItemImage: (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    return request<
+      ApiSuccess<{
+        key: string;
+        url: string;
+      }>
+    >("/item-images", {
+      method: "POST",
+      body: formData,
+    });
+  },
   createItem: (data: Record<string, any>) =>
     request<ApiSuccess<any>>("/items", {
       method: "POST",

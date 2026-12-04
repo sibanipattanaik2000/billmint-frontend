@@ -1,483 +1,723 @@
+
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  Barcode,
+  Camera,
+  Check,
   ChevronDown,
+  ImagePlus,
+  IndianRupee,
+  Package,
   Plus,
   Save,
+  Store,
+  Upload,
   X,
-  Package,
-  Barcode,
-  IndianRupee,
-  Percent,
-  Boxes,
-  Smartphone,
 } from "lucide-react";
 import { api } from "@/lib/api";
+
+type MasterOption = {
+  id: string;
+  name: string;
+  shortName?: string;
+};
 
 type StoreOption = {
   storeCode: string;
   name: string;
 };
 
+type Tab = "pricing" | "stock" | "online";
+
 type FormState = {
   name: string;
-  itemType: "PRODUCT" | "SERVICE";
-  sourceStoreCode: string;
-  /**
-   * Internal business item code.
-   * Sales will use this code to identify the item.
-   */
   sku: string;
-
-  /**
-   * Physical barcode.
-   * Can be entered manually or populated by a hardware scanner.
-   */
   barcode: string;
-
-  /**
-   * IMEI is the primary serialized identifier
-   * for mobile/IMEI-tracked inventory.
-   */
   imei: string;
-
+  trackSerial: boolean;
   categoryId: string;
+  brandId: string;
   unitId: string;
-
+  sourceStoreCode: string;
+  description: string;
+  imageUrl: string;
   salePrice: string;
+  wholesalePrice: string;
   purchasePrice: string;
   mrp: string;
-
   salePriceIncludesTax: boolean;
   purchasePriceIncludesTax: boolean;
-
   gstRate: string;
   discountPercent: string;
-
+  hsnSac: string;
   openingStock: string;
-  openingStockRate: string;
   minimumStock: string;
-
-  description: string;
-
   trackBatch: boolean;
-  trackSerial: boolean;
   trackExpiry: boolean;
+  onlineStoreEnabled: boolean;
+  onlineStoreDescription: string;
 };
 
 const initialForm: FormState = {
   name: "",
-  itemType: "PRODUCT",
-  sourceStoreCode: "",
   sku: "",
   barcode: "",
   imei: "",
-
+  trackSerial: false,
   categoryId: "",
+  brandId: "",
   unitId: "",
-
+  sourceStoreCode: "",
+  description: "",
+  imageUrl: "",
   salePrice: "",
+  wholesalePrice: "",
   purchasePrice: "",
   mrp: "",
-
   salePriceIncludesTax: true,
   purchasePriceIncludesTax: false,
-
   gstRate: "18",
   discountPercent: "0",
-
+  hsnSac: "",
   openingStock: "0",
-  openingStockRate: "",
   minimumStock: "0",
-
-  description: "",
-
   trackBatch: false,
-  trackSerial: true,
   trackExpiry: false,
+  onlineStoreEnabled: false,
+  onlineStoreDescription: "",
 };
+
+const inputClass =
+  "h-10 w-full rounded border border-[#d6dce5] bg-white px-3 text-[13px] text-[#252b36] outline-none transition placeholder:text-[#a0a8b5] hover:border-[#aeb8c7] focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+
+const labelClass =
+  "mb-1.5 block text-[12px] font-medium text-[#535d6c]";
 
 function Field({
   label,
   children,
-  required = false,
-  className = "",
+  required,
+  hint,
 }: {
   label: string;
-  children: React.ReactNode;
+  children: ReactNode;
   required?: boolean;
-  className?: string;
+  hint?: string;
 }) {
   return (
-    <div className={className}>
-      <label className="mb-1.5 block text-[13px] font-medium text-slate-600">
+    <div className="min-w-0">
+      <label className={labelClass}>
         {label}
         {required && <span className="ml-1 text-red-500">*</span>}
       </label>
-
       {children}
+      {hint && <p className="mt-1 text-[11px] text-slate-400">{hint}</p>}
     </div>
   );
 }
 
-function Input({
-  value,
-  onChange,
-  placeholder,
-  type = "text",
-  prefix,
-  suffix,
-  onKeyDown,
-  inputMode,
-  maxLength,
+function SectionTitle({
+  title,
+  description,
+  action,
 }: {
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-  type?: string;
-  prefix?: React.ReactNode;
-  suffix?: React.ReactNode;
-  onKeyDown?: (event: React.KeyboardEvent<HTMLInputElement>) => void;
-  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
-  maxLength?: number;
+  title: string;
+  description?: string;
+  action?: ReactNode;
 }) {
   return (
-    <div className="relative">
-      {prefix && (
-        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
-          {prefix}
-        </span>
-      )}
-
-      <input
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={onKeyDown}
-        placeholder={placeholder}
-        inputMode={inputMode}
-        maxLength={maxLength}
-        className={[
-          "h-10 w-full rounded-md border border-slate-300 bg-white",
-          "text-sm text-slate-800 outline-none transition",
-          "placeholder:text-slate-400",
-          "focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10",
-          prefix ? "pl-9" : "px-3",
-          suffix ? "pr-10" : "",
-        ].join(" ")}
-      />
-
-      {suffix && (
-        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">
-          {suffix}
-        </span>
-      )}
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e9edf2] px-5 py-3.5">
+      <div>
+        <h2 className="text-[14px] font-semibold text-[#283243]">{title}</h2>
+        {description && (
+          <p className="mt-0.5 text-[11px] text-[#8993a2]">{description}</p>
+        )}
+      </div>
+      {action}
     </div>
   );
 }
 
-function Select({
-  value,
-  onChange,
+function TabButton({
+  active,
+  onClick,
   children,
 }: {
-  value: string;
-  onChange: (value: string) => void;
-  children: React.ReactNode;
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
 }) {
-  return (
-    <div className="relative">
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-10 w-full appearance-none rounded-md border border-slate-300 bg-white px-3 pr-9 text-sm text-slate-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
-      >
-        {children}
-      </select>
-
-      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-    </div>
-  );
-}
-
-function AddButton({ onClick, title }: { onClick: () => void; title: string }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      title={title}
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-500 transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-600"
+      className={`relative flex shrink-0 items-center gap-2 px-5 py-3.5 text-[13px] font-medium transition ${
+        active
+          ? "text-blue-600"
+          : "text-[#737e8e] hover:bg-slate-50 hover:text-slate-900"
+      }`}
     >
-      <Plus className="h-4 w-4" />
+      {children}
+      {active && (
+        <span className="absolute inset-x-0 bottom-0 h-[2px] bg-blue-600" />
+      )}
     </button>
   );
 }
 
-function Section({
-  icon,
-  title,
-  children,
+function Toggle({
+  checked,
+  onChange,
+  label,
+  description,
 }: {
-  icon: React.ReactNode;
-  title: string;
-  children: React.ReactNode;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label: string;
+  description?: string;
 }) {
   return (
-    <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
-      <div className="flex items-center gap-2 border-b border-slate-200 px-5 py-3.5">
-        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-brand-50 text-brand-600">
-          {icon}
-        </div>
+    <label className="flex cursor-pointer items-start justify-between gap-4 rounded-md border border-[#e5e9ef] bg-white px-3.5 py-3">
+      <span className="min-w-0">
+        <span className="block text-[12px] font-medium text-[#354052]">
+          {label}
+        </span>
+        {description && (
+          <span className="mt-1 block text-[11px] leading-4 text-[#8993a2]">
+            {description}
+          </span>
+        )}
+      </span>
+      <span className="relative mt-0.5 inline-flex shrink-0">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+          className="peer sr-only"
+        />
+        <span className="h-5 w-9 rounded-full bg-slate-300 transition peer-checked:bg-blue-600" />
+        <span className="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition peer-checked:translate-x-4" />
+      </span>
+    </label>
+  );
+}
 
-        <h2 className="text-sm font-semibold text-slate-800">{title}</h2>
+function PriceField({
+  label,
+  value,
+  onChange,
+  required,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  required?: boolean;
+}) {
+  return (
+    <Field label={label} required={required}>
+      <div className="relative">
+        <IndianRupee
+          size={13}
+          className="absolute left-3 top-3 text-[#9aa3b1]"
+        />
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          className={`${inputClass} pl-8`}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="0.00"
+        />
       </div>
-
-      <div className="p-5">{children}</div>
-    </section>
+    </Field>
   );
 }
 
 export default function NewItemPage() {
   const router = useRouter();
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const skuInputRef = useRef<HTMLInputElement>(null);
 
   const [form, setForm] = useState<FormState>(initialForm);
+  const [tab, setTab] = useState<Tab>("pricing");
+
+  const [units, setUnits] = useState<MasterOption[]>([]);
+  const [categories, setCategories] = useState<MasterOption[]>([]);
+  const [brands, setBrands] = useState<MasterOption[]>([]);
+  const [stores, setStores] = useState<StoreOption[]>([]);
+
+  const [loadingMasters, setLoadingMasters] = useState(true);
+  const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
-  const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
-    setForm((prev) => ({
-      ...prev,
-      [key]: value,
-    }));
+  const update = <K extends keyof FormState>(
+    key: K,
+    value: FormState[K],
+  ) => {
+    setForm((previous) => ({ ...previous, [key]: value }));
   };
-  const [stores, setStores] = useState<StoreOption[]>([]);
 
   useEffect(() => {
     let cancelled = false;
 
-    async function loadStoreOptions() {
+    async function loadMasters() {
       try {
-        const [storesResponse, meResponse] = await Promise.all([
-          api.stores(),
-          api.me(),
-        ]);
+        setLoadingMasters(true);
+
+        const [mastersResponse, storesResponse, meResponse] =
+          await Promise.all([api.itemMasters(), api.stores(), api.me()]);
 
         if (cancelled) return;
 
-        setStores(storesResponse.data);
+        setUnits(mastersResponse.data.units ?? []);
+        setCategories(mastersResponse.data.categories ?? []);
+        setBrands(mastersResponse.data.brands ?? []);
+        setStores(storesResponse.data ?? []);
 
-        const activeStoreCode = meResponse.data?.business?.storeCode ?? "";
+        const activeStoreCode =
+          meResponse.data?.business?.storeCode ?? "";
 
-        setForm((current) => ({
-          ...current,
-          sourceStoreCode: current.sourceStoreCode || activeStoreCode,
+        setForm((previous) => ({
+          ...previous,
+          sourceStoreCode: previous.sourceStoreCode || activeStoreCode,
         }));
-      } catch (error) {
-        console.error("Unable to load store options:", error);
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load item masters.",
+          );
+        }
+      } finally {
+        if (!cancelled) setLoadingMasters(false);
       }
     }
 
-    void loadStoreOptions();
+    void loadMasters();
 
     return () => {
       cancelled = true;
     };
   }, []);
-  /**
-   * Barcode scanners generally behave like keyboards.
-   *
-   * They type the barcode into the focused input and
-   * send Enter at the end. We intentionally keep the
-   * scanned value in the same barcode field so both
-   * manual entry and scanner entry use one contract.
-   */
-  const handleBarcodeKeyDown = (
-    event: React.KeyboardEvent<HTMLInputElement>,
-  ) => {
-    if (event.key !== "Enter") {
+
+  const handleImageUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setError("");
+    setSuccess("");
+
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/avif",
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      setError("Select a JPG, PNG, WebP or AVIF image.");
+      event.target.value = "";
       return;
     }
 
-    event.preventDefault();
-
-    const scannedBarcode = form.barcode.trim();
-
-    if (!scannedBarcode) {
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Image size cannot exceed 5 MB.");
+      event.target.value = "";
       return;
     }
 
-    update("barcode", scannedBarcode);
-  };
-
-  /**
-   * IMEI must be numeric only.
-   *
-   * Standard IMEI is 15 digits.
-   * Backend/database will additionally enforce uniqueness.
-   */
-  const handleImeiChange = (value: string) => {
-    const numericValue = value.replace(/\D/g, "").slice(0, 15);
-
-    update("imei", numericValue);
+    try {
+      setUploading(true);
+      const response = await api.uploadItemImage(file);
+      update("imageUrl", response.data.url);
+      setSuccess("Item image uploaded successfully.");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Image upload failed.",
+      );
+    } finally {
+      setUploading(false);
+      event.target.value = "";
+    }
   };
 
   const handleSave = async (saveAndNew = false) => {
     setError("");
+    setSuccess("");
 
-    const itemName = form.name.trim();
-
-    if (!itemName) {
+    if (!form.name.trim()) {
       setError("Please enter item name.");
       return;
     }
 
-    if (form.itemType === "PRODUCT" && !form.unitId) {
+    if (!form.sku.trim()) {
+      setError("Please enter a manual Item Code.");
+      skuInputRef.current?.focus();
+      return;
+    }
+
+    if (!form.unitId) {
       setError("Please select a unit.");
       return;
     }
 
-    if (form.itemType === "PRODUCT") {
-      const imei = form.imei.trim();
-
-      if (!imei) {
-        setError("IMEI number is required for a product.");
+    if (form.trackSerial) {
+      if (!/^\d{15}$/.test(form.imei.trim())) {
+        setError("IMEI must contain exactly 15 digits.");
+        setTab("stock");
         return;
       }
 
-      if (!/^\d{15}$/.test(imei)) {
-        setError("IMEI number must contain exactly 15 digits.");
+      if (Number(form.openingStock || 0) > 1) {
+        setError("A serialized item can have maximum opening stock of 1.");
+        setTab("stock");
         return;
       }
+    } else if (form.imei.trim()) {
+      setError("Enable serial tracking before entering an IMEI.");
+      setTab("stock");
+      return;
+    }
+
+    const numericFields = [
+      ["Sale Price", form.salePrice],
+      ["Wholesale Price", form.wholesalePrice],
+      ["Purchase Price", form.purchasePrice],
+      ["MRP", form.mrp],
+      ["GST", form.gstRate],
+      ["Discount", form.discountPercent],
+      ["Opening Stock", form.openingStock],
+      ["Minimum Stock", form.minimumStock],
+    ] as const;
+
+    for (const [label, value] of numericFields) {
+      if (value.trim() !== "" && !Number.isFinite(Number(value))) {
+        setError(`${label} must be a valid number.`);
+        return;
+      }
+
+      if (Number(value || 0) < 0) {
+        setError(`${label} cannot be negative.`);
+        return;
+      }
+    }
+
+    if (Number(form.discountPercent || 0) > 100) {
+      setError("Discount cannot be greater than 100%.");
+      return;
+    }
+
+    if (uploading) {
+      setError("Please wait for the image upload to finish.");
+      return;
     }
 
     try {
       setSaving(true);
 
       const payload = {
-        name: itemName,
-
-        /**
-         * Keep SKU as the API field for compatibility.
-         * This is the internal Item Code used by Sales lookup.
-         */
-        sku: form.sku.trim() || undefined,
-
-        /**
-         * Barcode remains optional because some non-barcode
-         * products may not have one.
-         */
+        name: form.name.trim(),
+        sku: form.sku.trim(),
         barcode: form.barcode.trim() || undefined,
-        sourceStoreCode: form.sourceStoreCode || undefined,
-        /**
-         * IMEI is now a first-class item field.
-         *
-         * Do not send it for services.
-         */
-        imei: form.itemType === "PRODUCT" ? form.imei.trim() : undefined,
-
+        imei: form.trackSerial ? form.imei.trim() : undefined,
+        trackSerial: form.trackSerial,
         categoryId: form.categoryId || undefined,
-        unitId: form.unitId || undefined,
-
+        brandId: form.brandId || undefined,
+        unitId: form.unitId,
+        sourceStoreCode: form.sourceStoreCode || undefined,
         description: form.description.trim() || undefined,
-
-        purchasePrice:
-          form.purchasePrice === "" ? 0 : Number(form.purchasePrice),
-
-        salePrice: form.salePrice === "" ? 0 : Number(form.salePrice),
-
+        imageUrl: form.imageUrl || undefined,
+        salePrice: Number(form.salePrice || 0),
+        wholesalePrice: Number(form.wholesalePrice || 0),
+        purchasePrice: Number(form.purchasePrice || 0),
         mrp: form.mrp === "" ? null : Number(form.mrp),
-
-        openingStock:
-          form.itemType === "SERVICE"
-            ? 0
-            : form.openingStock === ""
-              ? 0
-              : Number(form.openingStock),
-
-        minimumStock:
-          form.itemType === "SERVICE"
-            ? 0
-            : form.minimumStock === ""
-              ? 0
-              : Number(form.minimumStock),
-
-        gstRate: form.gstRate === "" ? 0 : Number(form.gstRate),
-
-        discountPercent:
-          form.discountPercent === "" ? 0 : Number(form.discountPercent),
-
-        /**
-         * IMEI-tracked products are always serialized.
-         * This prevents accidentally treating an IMEI device
-         * as anonymous quantity-only stock.
-         */
-        trackSerial: form.itemType === "PRODUCT" ? true : false,
-
-        trackBatch: form.itemType === "PRODUCT" && form.trackBatch,
-
-        trackExpiry: form.itemType === "PRODUCT" && form.trackExpiry,
+        salePriceIncludesTax: form.salePriceIncludesTax,
+        purchasePriceIncludesTax: form.purchasePriceIncludesTax,
+        gstRate: Number(form.gstRate || 0),
+        discountPercent: Number(form.discountPercent || 0),
+        hsnSac: form.hsnSac.trim() || undefined,
+        openingStock: Number(form.openingStock || 0),
+        minimumStock: Number(form.minimumStock || 0),
+        trackBatch: form.trackBatch,
+        trackExpiry: form.trackExpiry,
+        onlineStoreEnabled: form.onlineStoreEnabled,
+        onlineStoreDescription:
+          form.onlineStoreDescription.trim() || undefined,
       };
 
       await api.createItem(payload);
 
       if (saveAndNew) {
-        setForm(initialForm);
-
-        window.scrollTo({
-          top: 0,
-          behavior: "smooth",
+        setForm({
+          ...initialForm,
+          sourceStoreCode: form.sourceStoreCode,
         });
+        setTab("pricing");
+        setSuccess("Item created successfully. You can add another item.");
+        window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
         router.push("/items");
         router.refresh();
       }
     } catch (err) {
-      console.error("Create item failed:", err);
-
       setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to create item. Please try again.",
+        err instanceof Error ? err.message : "Unable to create item.",
       );
     } finally {
       setSaving(false);
     }
   };
 
-  const handleCancel = () => {
-    router.push("/items");
-  };
-
   return (
-    <div className="min-h-screen bg-slate-50">
-      {/* CONTENT */}
-      <main className="mx-auto max-w-5xl px-6 py-6">
-        {error && (
-          <div className="mb-5 flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            <X className="mt-0.5 h-4 w-4 shrink-0" />
+    <main className="min-h-[calc(100vh-60px)] bg-[#f4f6f9] text-[#283243]">
+      <div className="mx-auto w-full max-w-[1400px] px-4 py-5 sm:px-6 lg:px-7">
+        {/* PAGE HEADER */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <button
+              type="button"
+              onClick={() => router.push("/items")}
+              className="mt-0.5 flex h-9 w-9 items-center justify-center rounded border border-[#dfe4eb] bg-white text-[#687386] hover:bg-slate-50"
+              aria-label="Back to items"
+            >
+              <ArrowLeft size={17} />
+            </button>
 
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-[20px] font-semibold tracking-tight text-[#202938]">
+                  Add Item
+                </h1>
+                <span className="rounded bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-600">
+                  NEW
+                </span>
+              </div>
+              <p className="mt-1 text-[12px] text-[#8993a2]">
+                Add a product or service to your item catalogue.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => router.push("/items")}
+              disabled={saving}
+              className="h-9 rounded border border-[#d7dde6] bg-white px-4 text-[12px] font-medium text-[#566174] hover:bg-slate-50 disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSave(false)}
+              disabled={saving || uploading || loadingMasters}
+              className="flex h-9 items-center gap-2 rounded bg-blue-600 px-4 text-[12px] font-semibold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Save size={14} />
+              {saving ? "Saving..." : "Save Item"}
+            </button>
+          </div>
+        </div>
+
+        {/* ALERTS */}
+        {error && (
+          <div className="mb-4 flex items-start gap-2 rounded border border-red-200 bg-red-50 px-4 py-3 text-[12px] text-red-700">
+            <X size={15} className="mt-0.5 shrink-0" />
             <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => setError("")}
+              className="ml-auto text-red-500"
+              aria-label="Dismiss error"
+            >
+              <X size={15} />
+            </button>
           </div>
         )}
 
-        <div className="space-y-5">
-          {/* ITEM DETAILS */}
-          <Section icon={<Package className="h-4 w-4" />} title="Item Details">
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              <Field label="Item Name" required className="md:col-span-2">
-                <Input
+        {success && (
+          <div className="mb-4 flex items-center gap-2 rounded border border-green-200 bg-green-50 px-4 py-3 text-[12px] text-green-700">
+            <Check size={15} />
+            {success}
+          </div>
+        )}
+
+        {loadingMasters && (
+          <div className="mb-4 rounded border border-blue-100 bg-blue-50 px-4 py-3 text-[12px] text-blue-700">
+            Loading categories, brands, units and stores...
+          </div>
+        )}
+
+        {/* BASIC ITEM INFORMATION */}
+        <section className="overflow-hidden rounded-md border border-[#e0e5ec] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+          <SectionTitle
+            title="Item Details"
+            description="Enter the basic information of your product."
+            action={
+              <span className="text-[11px] text-[#929baa]">
+                Fields marked <span className="text-red-500">*</span> are
+                required
+              </span>
+            }
+          />
+
+          <div className="grid grid-cols-1 gap-x-6 gap-y-4 p-5 md:grid-cols-2 xl:grid-cols-3">
+            <div className="md:col-span-2 xl:col-span-2">
+              <Field label="Item Name" required>
+                <input
+                  className={inputClass}
                   value={form.name}
-                  onChange={(value) => update("name", value)}
+                  onChange={(e) => update("name", e.target.value)}
                   placeholder="Enter item name"
+                  maxLength={200}
+                  autoFocus
                 />
               </Field>
-              <Field label="Source Store">
-                <Select
+            </div>
+
+            <Field label="Item Code" required>
+              <div className="flex gap-2">
+                <input
+                  ref={skuInputRef}
+                  className={inputClass}
+                  value={form.sku}
+                  onChange={(e) => update("sku", e.target.value)}
+                  placeholder="Enter item code manually"
+                  maxLength={50}
+                />
+                <button
+                  type="button"
+                  onClick={() => skuInputRef.current?.focus()}
+                  className="h-10 shrink-0 rounded border border-blue-200 bg-blue-50 px-3 text-[11px] font-semibold text-blue-700 hover:bg-blue-100"
+                  title="Enter your own item code"
+                >
+                  Assign Code
+                </button>
+              </div>
+              <p className="mt-1 text-[10px] text-[#9aa3b1]">
+                Enter your own unique item code.
+              </p>
+            </Field>
+
+            <Field label="Category">
+              <div className="relative">
+                <select
+                  className={`${inputClass} appearance-none pr-8`}
+                  value={form.categoryId}
+                  onChange={(e) => update("categoryId", e.target.value)}
+                >
+                  <option value="">Select category</option>
+                  {categories.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  size={14}
+                  className="pointer-events-none absolute right-3 top-3 text-slate-400"
+                />
+              </div>
+            </Field>
+
+            <Field label="Brand">
+              <div className="relative">
+                <select
+                  className={`${inputClass} appearance-none pr-8`}
+                  value={form.brandId}
+                  onChange={(e) => update("brandId", e.target.value)}
+                >
+                  <option value="">Select brand</option>
+                  {brands.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  size={14}
+                  className="pointer-events-none absolute right-3 top-3 text-slate-400"
+                />
+              </div>
+            </Field>
+
+            <Field label="Unit" required>
+              <div className="flex gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <select
+                    className={`${inputClass} appearance-none pr-8`}
+                    value={form.unitId}
+                    onChange={(e) => update("unitId", e.target.value)}
+                  >
+                    <option value="">Select unit</option>
+                    {units.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                        {item.shortName ? ` (${item.shortName})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={14}
+                    className="pointer-events-none absolute right-3 top-3 text-slate-400"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    router.push("/settings/units")
+                  }
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[#d6dce5] bg-white text-[#667386] hover:bg-slate-50"
+                  title="Manage units"
+                >
+                  <Plus size={15} />
+                </button>
+              </div>
+            </Field>
+
+            <Field label="Barcode">
+              <div className="relative">
+                <Barcode
+                  size={15}
+                  className="absolute left-3 top-3 text-[#929baa]"
+                />
+                <input
+                  className={`${inputClass} pl-9`}
+                  value={form.barcode}
+                  onChange={(e) => update("barcode", e.target.value)}
+                  placeholder="Scan or enter barcode"
+                  maxLength={100}
+                />
+              </div>
+            </Field>
+
+            <Field label="HSN / SAC Code">
+              <input
+                className={inputClass}
+                value={form.hsnSac}
+                onChange={(e) => update("hsnSac", e.target.value)}
+                placeholder="Enter HSN / SAC"
+                maxLength={20}
+              />
+            </Field>
+
+            <Field label="Source Store">
+              <div className="relative">
+                <select
+                  className={`${inputClass} appearance-none pr-8`}
                   value={form.sourceStoreCode}
-                  onChange={(value) => update("sourceStoreCode", value)}
+                  onChange={(e) =>
+                    update("sourceStoreCode", e.target.value)
+                  }
                 >
                   <option value="">Not specified</option>
                   {stores.map((store) => (
@@ -485,393 +725,369 @@ export default function NewItemPage() {
                       {store.storeCode} — {store.name}
                     </option>
                   ))}
-                </Select>
-              </Field>
-              {/* PRODUCT / SERVICE */}
-              <Field label="Item Type">
-                <div className="flex h-10 rounded-md border border-slate-300 bg-slate-50 p-1">
-                  <button
-                    type="button"
-                    onClick={() => update("itemType", "PRODUCT")}
-                    className={[
-                      "flex-1 rounded text-sm font-medium transition",
-                      form.itemType === "PRODUCT"
-                        ? "bg-white text-brand-600 shadow-sm"
-                        : "text-slate-500",
-                    ].join(" ")}
-                  >
-                    Product
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => update("itemType", "SERVICE")}
-                    className={[
-                      "flex-1 rounded text-sm font-medium transition",
-                      form.itemType === "SERVICE"
-                        ? "bg-white text-brand-600 shadow-sm"
-                        : "text-slate-500",
-                    ].join(" ")}
-                  >
-                    Service
-                  </button>
-                </div>
-              </Field>
-
-              {/* ITEM CODE */}
-              <Field label="Item Code / SKU">
-                <Input
-                  value={form.sku}
-                  onChange={(value) => update("sku", value)}
-                  placeholder="Enter item code"
+                </select>
+                <ChevronDown
+                  size={14}
+                  className="pointer-events-none absolute right-3 top-3 text-slate-400"
                 />
-              </Field>
+              </div>
+            </Field>
 
-              {/* IMEI */}
-              {form.itemType === "PRODUCT" && (
-                <Field label="IMEI Number" required>
-                  <Input
-                    value={form.imei}
-                    onChange={handleImeiChange}
-                    placeholder="Enter 15-digit IMEI"
-                    prefix={<Smartphone className="h-4 w-4" />}
-                    inputMode="numeric"
-                    maxLength={15}
-                  />
-
-                  <p className="mt-1.5 text-xs text-slate-400">
-                    Unique identifier for this device.
-                  </p>
-                </Field>
-              )}
-
-              {/* BARCODE */}
-              <Field label="Barcode">
-                <Input
-                  value={form.barcode}
-                  onChange={(value) => update("barcode", value)}
-                  onKeyDown={handleBarcodeKeyDown}
-                  placeholder="Scan or enter barcode"
-                  prefix={<Barcode className="h-4 w-4" />}
-                />
-
-                <p className="mt-1.5 text-xs text-slate-400">
-                  Focus this field and scan using a USB/Bluetooth barcode
-                  scanner.
-                </p>
-              </Field>
-
-              {/* UNIT */}
-              {form.itemType === "PRODUCT" && (
-                <Field label="Unit" required>
-                  <div className="flex gap-2">
-                    <Select
-                      value={form.unitId}
-                      onChange={(value) => update("unitId", value)}
-                    >
-                      <option value="">Select unit</option>
-                      <option value="PCS">PCS</option>
-                      <option value="BOX">BOX</option>
-                      <option value="KG">KG</option>
-                      <option value="GRAM">GRAM</option>
-                      <option value="LTR">LTR</option>
-                      <option value="MTR">MTR</option>
-                    </Select>
-
-                    <AddButton
-                      title="Add Unit"
-                      onClick={() => {
-                        window.alert(
-                          "Unit creation can be connected to your Unit master.",
-                        );
-                      }}
-                    />
-                  </div>
-                </Field>
-              )}
-
-              {/* CATEGORY */}
-              <Field label="Category">
-                <div className="flex gap-2">
-                  <Select
-                    value={form.categoryId}
-                    onChange={(value) => update("categoryId", value)}
-                  >
-                    <option value="">Select category</option>
-                    <option value="GENERAL">General</option>
-                    <option value="ELECTRONICS">Electronics</option>
-                    <option value="GROCERY">Grocery</option>
-                    <option value="CLOTHING">Clothing</option>
-                    <option value="OTHER">Other</option>
-                  </Select>
-
-                  <AddButton
-                    title="Add Category"
-                    onClick={() => {
-                      window.alert(
-                        "Category creation can be connected to your Category master.",
-                      );
-                    }}
-                  />
-                </div>
-              </Field>
-
-              {/* DESCRIPTION */}
-              <Field label="Description" className="md:col-span-2">
+            <div className="md:col-span-2 xl:col-span-2">
+              <Field label="Description">
                 <textarea
+                  className="min-h-[76px] w-full resize-y rounded border border-[#d6dce5] bg-white px-3 py-2.5 text-[13px] text-[#252b36] outline-none placeholder:text-[#a0a8b5] focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                   value={form.description}
                   onChange={(e) => update("description", e.target.value)}
-                  rows={3}
                   placeholder="Enter item description"
-                  className="w-full resize-none rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
-                />
-              </Field>
-            </div>
-          </Section>
-
-          {/* PRICE */}
-          <Section
-            icon={<IndianRupee className="h-4 w-4" />}
-            title="Price Details"
-          >
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-              <Field label="Sale Price" required>
-                <Input
-                  type="number"
-                  value={form.salePrice}
-                  onChange={(value) => update("salePrice", value)}
-                  placeholder="0.00"
-                  prefix={<IndianRupee className="h-4 w-4" />}
-                />
-              </Field>
-
-              <Field label="Purchase Price">
-                <Input
-                  type="number"
-                  value={form.purchasePrice}
-                  onChange={(value) => update("purchasePrice", value)}
-                  placeholder="0.00"
-                  prefix={<IndianRupee className="h-4 w-4" />}
-                />
-              </Field>
-
-              <Field label="MRP">
-                <Input
-                  type="number"
-                  value={form.mrp}
-                  onChange={(value) => update("mrp", value)}
-                  placeholder="0.00"
-                  prefix={<IndianRupee className="h-4 w-4" />}
+                  maxLength={1000}
                 />
               </Field>
             </div>
 
-            <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
-              <label className="flex cursor-pointer items-center gap-3 rounded-md border border-slate-200 bg-slate-50 px-4 py-3">
-                <input
-                  type="checkbox"
-                  checked={form.salePriceIncludesTax}
-                  onChange={(e) =>
-                    update("salePriceIncludesTax", e.target.checked)
-                  }
-                  className="h-4 w-4 accent-brand-600"
-                />
-
-                <div>
-                  <p className="text-sm font-medium text-slate-700">
-                    Sale price includes tax
-                  </p>
-
-                  <p className="text-xs text-slate-500">
-                    Price already includes GST
-                  </p>
+            <Field label="Item Image">
+              <div className="flex items-center gap-3">
+                <div className="flex h-[76px] w-[76px] shrink-0 items-center justify-center overflow-hidden rounded border border-dashed border-[#cbd3df] bg-[#f8fafc]">
+                  {form.imageUrl ? (
+                    <img
+                      src={form.imageUrl}
+                      alt="Item preview"
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <ImagePlus size={24} className="text-[#aab3c0]" />
+                  )}
                 </div>
-              </label>
-
-              <label className="flex cursor-pointer items-center gap-3 rounded-md border border-slate-200 bg-slate-50 px-4 py-3">
-                <input
-                  type="checkbox"
-                  checked={form.purchasePriceIncludesTax}
-                  onChange={(e) =>
-                    update("purchasePriceIncludesTax", e.target.checked)
-                  }
-                  className="h-4 w-4 accent-brand-600"
-                />
-
-                <div>
-                  <p className="text-sm font-medium text-slate-700">
-                    Purchase price includes tax
+                <div className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => imageInputRef.current?.click()}
+                    disabled={uploading}
+                    className="flex h-9 items-center gap-2 rounded border border-[#d6dce5] bg-white px-3 text-[11px] font-medium text-[#536074] hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    <Upload size={14} />
+                    {uploading ? "Uploading..." : "Upload Image"}
+                  </button>
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/avif"
+                    className="hidden"
+                    disabled={uploading}
+                    onChange={handleImageUpload}
+                  />
+                  <p className="mt-1.5 text-[10px] text-[#9aa3b1]">
+                    JPG, PNG, WebP, AVIF · Max 5 MB
                   </p>
-
-                  <p className="text-xs text-slate-500">
-                    Purchase price already includes GST
-                  </p>
+                  {form.imageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => update("imageUrl", "")}
+                      className="mt-1 text-[10px] font-medium text-red-600 hover:underline"
+                    >
+                      Remove image
+                    </button>
+                  )}
                 </div>
-              </label>
-            </div>
-          </Section>
-
-          {/* TAX */}
-          <Section
-            icon={<Percent className="h-4 w-4" />}
-            title="Tax & Discount"
-          >
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              <Field label="GST Rate">
-                <Select
-                  value={form.gstRate}
-                  onChange={(value) => update("gstRate", value)}
-                >
-                  <option value="0">GST 0%</option>
-                  <option value="5">GST 5%</option>
-                  <option value="12">GST 12%</option>
-                  <option value="18">GST 18%</option>
-                  <option value="28">GST 28%</option>
-                </Select>
-              </Field>
-
-              <Field label="Discount">
-                <Input
-                  type="number"
-                  value={form.discountPercent}
-                  onChange={(value) => update("discountPercent", value)}
-                  placeholder="0"
-                  suffix="%"
-                />
-              </Field>
-            </div>
-          </Section>
-
-          {/* STOCK */}
-          {form.itemType === "PRODUCT" && (
-            <Section icon={<Boxes className="h-4 w-4" />} title="Opening Stock">
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-                <Field label="Opening Quantity">
-                  <Input
-                    type="number"
-                    value={form.openingStock}
-                    onChange={(value) => update("openingStock", value)}
-                    placeholder="0"
-                  />
-                </Field>
-
-                <Field label="Opening Stock Rate">
-                  <Input
-                    type="number"
-                    value={form.openingStockRate}
-                    onChange={(value) => update("openingStockRate", value)}
-                    placeholder="0.00"
-                    prefix={<IndianRupee className="h-4 w-4" />}
-                  />
-                </Field>
-
-                <Field label="Minimum Stock">
-                  <Input
-                    type="number"
-                    value={form.minimumStock}
-                    onChange={(value) => update("minimumStock", value)}
-                    placeholder="0"
-                  />
-                </Field>
               </div>
+            </Field>
+          </div>
+        </section>
 
-              <div className="mt-5 rounded-md border border-slate-200 bg-slate-50 px-4 py-3">
-                <p className="text-xs text-slate-500">
-                  For IMEI-tracked products, the backend will later validate
-                  that the serialized inventory quantity and individual IMEI
-                  records remain consistent.
-                </p>
-              </div>
-            </Section>
-          )}
-
-          {/* TRACKING */}
-          {form.itemType === "PRODUCT" && (
-            <Section
-              icon={<Barcode className="h-4 w-4" />}
-              title="Inventory Tracking"
+        {/* PRICING / STOCK / ONLINE STORE */}
+        <section className="mt-4 overflow-hidden rounded-md border border-[#e0e5ec] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+          <div className="flex overflow-x-auto border-b border-[#e5e9ef] bg-[#fbfcfd] px-2">
+            <TabButton
+              active={tab === "pricing"}
+              onClick={() => setTab("pricing")}
             >
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <label className="flex cursor-pointer items-center gap-3 rounded-md border border-slate-200 px-4 py-3 hover:bg-slate-50">
-                  <input
-                    type="checkbox"
-                    checked={form.trackBatch}
-                    onChange={(e) => update("trackBatch", e.target.checked)}
-                    className="h-4 w-4 accent-brand-600"
+              <IndianRupee size={15} />
+              Pricing
+            </TabButton>
+            <TabButton
+              active={tab === "stock"}
+              onClick={() => setTab("stock")}
+            >
+              <Package size={15} />
+              Stock
+            </TabButton>
+            <TabButton
+              active={tab === "online"}
+              onClick={() => setTab("online")}
+            >
+              <Store size={15} />
+              Online Store
+            </TabButton>
+          </div>
+
+          <div className="p-5">
+            {tab === "pricing" && (
+              <div className="space-y-5">
+                <div>
+                  <h3 className="text-[13px] font-semibold text-[#354052]">
+                    Price Details
+                  </h3>
+                  <p className="mt-1 text-[11px] text-[#929baa]">
+                    Enter the selling, wholesale and purchase prices.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
+                  <PriceField
+                    label="Sale Price"
+                    required
+                    value={form.salePrice}
+                    onChange={(value) => update("salePrice", value)}
                   />
-
-                  <span className="text-sm font-medium text-slate-700">
-                    Track batches
-                  </span>
-                </label>
-
-                <label className="flex cursor-pointer items-center gap-3 rounded-md border border-brand-200 bg-brand-50 px-4 py-3">
-                  <input
-                    type="checkbox"
-                    checked
-                    readOnly
-                    className="h-4 w-4 accent-brand-600"
+                  <PriceField
+                    label="Wholesale Price"
+                    value={form.wholesalePrice}
+                    onChange={(value) => update("wholesalePrice", value)}
                   />
+                  <PriceField
+                    label="Purchase Price"
+                    value={form.purchasePrice}
+                    onChange={(value) => update("purchasePrice", value)}
+                  />
+                  <PriceField
+                    label="MRP"
+                    value={form.mrp}
+                    onChange={(value) => update("mrp", value)}
+                  />
+                </div>
 
+                <div className="border-t border-[#edf0f4] pt-4">
+                  <h3 className="mb-3 text-[13px] font-semibold text-[#354052]">
+                    Tax & Discount
+                  </h3>
+                  <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <Field label="GST Rate">
+                      <select
+                        className={inputClass}
+                        value={form.gstRate}
+                        onChange={(e) => update("gstRate", e.target.value)}
+                      >
+                        {[0, 0.1, 0.25, 3, 5, 12, 18, 28].map((rate) => (
+                          <option key={rate} value={rate}>
+                            {rate}%
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+
+                    <Field label="Discount (%)">
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        className={inputClass}
+                        value={form.discountPercent}
+                        onChange={(e) =>
+                          update("discountPercent", e.target.value)
+                        }
+                        placeholder="0"
+                      />
+                    </Field>
+
+                    <div className="sm:col-span-2">
+                      <p className={labelClass}>Price Tax Settings</p>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <Toggle
+                          checked={form.salePriceIncludesTax}
+                          onChange={(value) =>
+                            update("salePriceIncludesTax", value)
+                          }
+                          label="Sale price includes tax"
+                        />
+                        <Toggle
+                          checked={form.purchasePriceIncludesTax}
+                          onChange={(value) =>
+                            update("purchasePriceIncludesTax", value)
+                          }
+                          label="Purchase price includes tax"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {tab === "stock" && (
+              <div className="space-y-5">
+                <div>
+                  <h3 className="text-[13px] font-semibold text-[#354052]">
+                    Opening Stock
+                  </h3>
+                  <p className="mt-1 text-[11px] text-[#929baa]">
+                    Set the initial quantity and low-stock alert.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
+                  <Field label="Opening Stock">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.001"
+                      className={inputClass}
+                      value={form.openingStock}
+                      onChange={(e) =>
+                        update("openingStock", e.target.value)
+                      }
+                    />
+                  </Field>
+                  <Field label="Minimum Stock Alert">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.001"
+                      className={inputClass}
+                      value={form.minimumStock}
+                      onChange={(e) =>
+                        update("minimumStock", e.target.value)
+                      }
+                    />
+                  </Field>
+                </div>
+
+                <div className="border-t border-[#edf0f4] pt-4">
+                  <h3 className="mb-3 text-[13px] font-semibold text-[#354052]">
+                    Inventory Tracking
+                  </h3>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <Toggle
+                      checked={form.trackSerial}
+                      onChange={(value) => {
+                        update("trackSerial", value);
+                        if (!value) update("imei", "");
+                      }}
+                      label="Track serial number / IMEI"
+                      description="Use for phones and other individually tracked products."
+                    />
+                    <Toggle
+                      checked={form.trackBatch}
+                      onChange={(value) => update("trackBatch", value)}
+                      label="Track batches"
+                      description="Maintain stock by batch or lot."
+                    />
+                    <Toggle
+                      checked={form.trackExpiry}
+                      onChange={(value) => update("trackExpiry", value)}
+                      label="Track expiry date"
+                      description="Enable expiry tracking for this item."
+                    />
+                  </div>
+
+                  {form.trackSerial && (
+                    <div className="mt-4 max-w-md">
+                      <Field
+                        label="IMEI Number"
+                        required
+                        hint="Enter exactly 15 digits."
+                      >
+                        <input
+                          className={inputClass}
+                          value={form.imei}
+                          onChange={(e) =>
+                            update(
+                              "imei",
+                              e.target.value.replace(/\D/g, "").slice(0, 15),
+                            )
+                          }
+                          placeholder="Enter 15-digit IMEI"
+                          inputMode="numeric"
+                          maxLength={15}
+                        />
+                      </Field>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {tab === "online" && (
+              <div className="max-w-3xl space-y-5">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded bg-blue-50 text-blue-600">
+                    <Store size={17} />
+                  </div>
                   <div>
-                    <span className="text-sm font-medium text-slate-700">
-                      Track IMEI / serial
-                    </span>
-
-                    <p className="text-xs text-slate-500">
-                      Required for product inventory.
+                    <h3 className="text-[13px] font-semibold text-[#354052]">
+                      Online Store Settings
+                    </h3>
+                    <p className="mt-1 text-[11px] text-[#929baa]">
+                      Control the online-store listing information for this
+                      item.
                     </p>
                   </div>
-                </label>
+                </div>
 
-                <label className="flex cursor-pointer items-center gap-3 rounded-md border border-slate-200 px-4 py-3 hover:bg-slate-50">
-                  <input
-                    type="checkbox"
-                    checked={form.trackExpiry}
-                    onChange={(e) => update("trackExpiry", e.target.checked)}
-                    className="h-4 w-4 accent-brand-600"
+                <Toggle
+                  checked={form.onlineStoreEnabled}
+                  onChange={(value) =>
+                    update("onlineStoreEnabled", value)
+                  }
+                  label="Show this item in Online Store"
+                  description="Enables the online-store listing flag for this item. Publishing still depends on your online-store integration."
+                />
+
+                <Field label="Online Store Description">
+                  <textarea
+                    rows={5}
+                    maxLength={2000}
+                    className="w-full resize-y rounded border border-[#d6dce5] px-3 py-2.5 text-[13px] outline-none placeholder:text-[#a0a8b5] focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    value={form.onlineStoreDescription}
+                    onChange={(e) =>
+                      update("onlineStoreDescription", e.target.value)
+                    }
+                    placeholder="Enter the product description for your online store."
                   />
-
-                  <span className="text-sm font-medium text-slate-700">
-                    Track expiry
-                  </span>
-                </label>
+                </Field>
               </div>
-            </Section>
-          )}
-        </div>
+            )}
+          </div>
+        </section>
 
         {/* BOTTOM ACTIONS */}
-        <div className="mt-6 flex items-center justify-end gap-3 border-t border-slate-200 pt-5">
-          <button
-            type="button"
-            onClick={handleCancel}
-            className="h-10 rounded-md border border-slate-300 bg-white px-5 text-sm font-medium text-slate-600 hover:bg-slate-50"
-          >
-            Cancel
-          </button>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 pb-8">
+          <p className="text-[11px] text-[#929baa]">
+            <span className="text-red-500">*</span> Required fields
+          </p>
 
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => handleSave(true)}
-            className="h-10 rounded-md border border-brand-600 bg-white px-5 text-sm font-medium text-brand-600 hover:bg-brand-50 disabled:opacity-60"
-          >
-            Save & New
-          </button>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => router.push("/items")}
+              disabled={saving}
+              className="h-9 rounded border border-[#d7dde6] bg-white px-4 text-[12px] font-medium text-[#566174] hover:bg-slate-50 disabled:opacity-50"
+            >
+              Cancel
+            </button>
 
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => handleSave(false)}
-            className="flex h-10 items-center gap-2 rounded-md bg-brand-600 px-6 text-sm font-medium text-white shadow-sm hover:bg-brand-700 disabled:opacity-60"
-          >
-            <Save className="h-4 w-4" />
+            <button
+              type="button"
+              onClick={() => handleSave(true)}
+              disabled={saving || uploading || loadingMasters}
+              className="flex h-9 items-center gap-2 rounded border border-blue-600 bg-white px-4 text-[12px] font-semibold text-blue-600 hover:bg-blue-50 disabled:opacity-50"
+            >
+              <Save size={14} />
+              Save & New
+            </button>
 
-            {saving ? "Saving..." : "Save Item"}
-          </button>
+            <button
+              type="button"
+              onClick={() => handleSave(false)}
+              disabled={saving || uploading || loadingMasters}
+              className="flex h-9 items-center gap-2 rounded bg-blue-600 px-5 text-[12px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              <Save size={14} />
+              {saving ? "Saving..." : "Save Item"}
+            </button>
+          </div>
         </div>
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }
