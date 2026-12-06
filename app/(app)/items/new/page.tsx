@@ -1051,11 +1051,7 @@ export default function NewItemPage() {
         </section>
 
         {/* BOTTOM ACTIONS */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 pb-8">
-          <p className="text-[11px] text-[#929baa]">
-            <span className="text-red-500">*</span> Required fields
-          </p>
-
+        <div className="mt-4 flex flex-wrap  justify-end gap-3 pb-8">
           <div className="flex flex-wrap justify-end gap-2">
             <button
               type="button"
