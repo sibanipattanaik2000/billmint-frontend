@@ -184,10 +184,15 @@ export default function NewSalePage() {
   /* =========================================================
      PAYMENT
   ========================================================= */
-
   const [paymentMethod, setPaymentMethod] = useState("cash");
   const [referenceNo, setReferenceNo] = useState("");
   const [paidAmount, setPaidAmount] = useState(0);
+  const [exchangeEnabled, setExchangeEnabled] = useState(false);
+  const [exchangeValue, setExchangeValue] = useState(0);
+  const [exchangeDeviceName, setExchangeDeviceName] = useState("");
+  const [exchangeImei, setExchangeImei] = useState("");
+  const [exchangeCondition, setExchangeCondition] = useState("GOOD");
+  const [exchangeNotes, setExchangeNotes] = useState("");
 
   /* =========================================================
      TERMS
@@ -267,6 +272,14 @@ export default function NewSalePage() {
 
         setPaymentMethod(sale.paymentMethod || "cash");
         setPaidAmount(numberValue(sale.paidAmount));
+        const savedExchangeValue = numberValue(sale.exchangeValue);
+
+        setExchangeEnabled(savedExchangeValue > 0);
+        setExchangeValue(savedExchangeValue);
+        setExchangeDeviceName(sale.exchangeDeviceName || "");
+        setExchangeImei(sale.exchangeImei || "");
+        setExchangeCondition(sale.exchangeCondition || "GOOD");
+        setExchangeNotes(sale.exchangeNotes || "");
         setTerms(sale.terms || "");
 
         const paymentReference = String(sale.notes || "").match(
@@ -719,9 +732,7 @@ export default function NewSalePage() {
     let quantity = 0;
 
     for (const row of items) {
-      if (!row.itemId) {
-        continue;
-      }
+      if (!row.itemId) continue;
 
       const calculated = calculateRow(row);
 
@@ -738,19 +749,24 @@ export default function NewSalePage() {
     taxable = roundMoney(taxable);
     tax = roundMoney(tax);
 
-    /*
-     * Backend rounds the final invoice to the nearest rupee.
-     * Keep the UI consistent with the actual saved invoice.
-     */
     const roundedGrandTotal = Math.round(total + Number.EPSILON);
-
     const roundOff = roundMoney(roundedGrandTotal - total);
-
     const grandTotal = roundedGrandTotal;
 
-    const safePaidAmount = Math.min(Math.max(0, paidAmount), grandTotal);
+    const safeExchangeValue = exchangeEnabled
+      ? Math.min(Math.max(0, numberValue(exchangeValue)), grandTotal)
+      : 0;
 
-    const balanceAmount = roundMoney(grandTotal - safePaidAmount);
+    const payableAfterExchange = roundMoney(grandTotal - safeExchangeValue);
+
+    const safePaidAmount = Math.min(
+      Math.max(0, numberValue(paidAmount)),
+      payableAfterExchange,
+    );
+
+    const balanceAmount = roundMoney(payableAfterExchange - safePaidAmount);
+
+    const totalSettled = roundMoney(safeExchangeValue + safePaidAmount);
 
     return {
       subtotal,
@@ -760,10 +776,20 @@ export default function NewSalePage() {
       roundOff,
       grandTotal,
       quantity,
+      exchangeValue: safeExchangeValue,
+      payableAfterExchange,
       paidAmount: safePaidAmount,
       balanceAmount,
+      totalSettled,
     };
-  }, [items, paidAmount]);
+  }, [items, paidAmount, exchangeEnabled, exchangeValue]);
+
+  const paymentStatus =
+    totals.balanceAmount <= 0
+      ? "PAID"
+      : totals.paidAmount > 0
+        ? "PARTIALLY_PAID"
+        : "UNPAID";
 
   /* =========================================================
      SAVE SALE
@@ -824,18 +850,48 @@ export default function NewSalePage() {
 
     const enteredPaidAmount = numberValue(paidAmount);
 
+    const enteredExchangeValue = exchangeEnabled
+      ? numberValue(exchangeValue)
+      : 0;
+
     if (enteredPaidAmount < 0) {
-      setPageError("Received amount cannot be negative.");
+      setPageError("Down payment cannot be negative.");
       return;
     }
 
-    if (enteredPaidAmount > totals.grandTotal) {
-      setPageError("Received amount cannot be greater than the invoice total.");
+    if (enteredExchangeValue < 0) {
+      setPageError("Exchange value cannot be negative.");
+      return;
+    }
+
+    if (enteredExchangeValue > totals.grandTotal) {
+      setPageError("Exchange value cannot exceed invoice total.");
+      return;
+    }
+
+    const payableAfterExchange = roundMoney(
+      totals.grandTotal - enteredExchangeValue,
+    );
+
+    if (enteredPaidAmount > payableAfterExchange) {
+      setPageError(
+        "Down payment cannot exceed the amount remaining after exchange.",
+      );
+      return;
+    }
+
+    if (enteredExchangeValue > 0 && !exchangeDeviceName.trim()) {
+      setPageError("Enter the exchanged device name.");
+      return;
+    }
+
+    if (enteredExchangeValue > 0 && !exchangeCondition) {
+      setPageError("Select the exchange device condition.");
       return;
     }
 
     if (enteredPaidAmount > 0 && !paymentMethod) {
-      setPageError("Select a payment method for the received amount.");
+      setPageError("Select a payment method for the down payment.");
       return;
     }
 
@@ -1422,85 +1478,292 @@ export default function NewSalePage() {
             />
           </div>
 
-          {/* PAYMENT */}
-          <div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label
-                  htmlFor="paymentMethod"
-                  className="block text-xs font-medium text-slate-600 mb-1"
-                >
-                  Payment Method
-                </label>
+          {/* PAYMENT AND EXCHANGE */}
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <div className="mb-4">
+              <h3 className="text-sm font-semibold text-slate-900">
+                Payment & Exchange
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">
+                Record the actual amount received separately from the old device
+                value.
+              </p>
+            </div>
 
-                <select
-                  id="paymentMethod"
-                  value={paymentMethod}
-                  onChange={(event) => setPaymentMethod(event.target.value)}
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="cash">Cash</option>
-                  <option value="upi">UPI</option>
-                  <option value="card">Card</option>
-                  <option value="bank">Bank</option>
-                  <option value="other">Other</option>
-                </select>
+            {/* DOWN PAYMENT */}
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <div>
+                  <h4 className="text-sm font-semibold text-slate-900">
+                    Down Payment
+                  </h4>
+                  <p className="text-xs text-slate-500">
+                    Actual money received from the customer
+                  </p>
+                </div>
+                <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                  Money Collection
+                </span>
               </div>
 
-              <div>
-                <label
-                  htmlFor="paidAmount"
-                  className="block text-xs font-medium text-slate-600 mb-1"
-                >
-                  Received
-                </label>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div>
+                  <label
+                    htmlFor="paymentMethod"
+                    className="mb-1 block text-xs font-medium text-slate-600"
+                  >
+                    Payment Method
+                  </label>
+                  <select
+                    id="paymentMethod"
+                    value={paymentMethod}
+                    onChange={(event) => setPaymentMethod(event.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="cash">Cash</option>
+                    <option value="upi">UPI</option>
+                    <option value="card">Card</option>
+                    <option value="bank">Bank</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
 
-                <input
-                  id="paidAmount"
-                  type="number"
-                  min="0"
-                  max={totals.grandTotal}
-                  step="0.01"
-                  value={paidAmount}
-                  onChange={(event) =>
-                    setPaidAmount(Math.max(0, Number(event.target.value) || 0))
-                  }
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm text-right outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
+                <div>
+                  <label
+                    htmlFor="paidAmount"
+                    className="mb-1 block text-xs font-medium text-slate-600"
+                  >
+                    Down Payment / Received
+                  </label>
+                  <input
+                    id="paidAmount"
+                    type="number"
+                    min="0"
+                    max={totals.payableAfterExchange}
+                    step="0.01"
+                    value={paidAmount}
+                    onChange={(event) =>
+                      setPaidAmount(
+                        Math.max(0, Number(event.target.value) || 0),
+                      )
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-right text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
 
-              <div>
-                <label
-                  htmlFor="referenceNo"
-                  className="block text-xs font-medium text-slate-600 mb-1"
-                >
-                  Reference No.
-                </label>
-
-                <input
-                  id="referenceNo"
-                  type="text"
-                  value={referenceNo}
-                  onChange={(event) => setReferenceNo(event.target.value)}
-                  placeholder="Optional"
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500"
-                />
+                <div>
+                  <label
+                    htmlFor="referenceNo"
+                    className="mb-1 block text-xs font-medium text-slate-600"
+                  >
+                    Payment Reference
+                  </label>
+                  <input
+                    id="referenceNo"
+                    type="text"
+                    value={referenceNo}
+                    onChange={(event) => setReferenceNo(event.target.value)}
+                    placeholder="Optional"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
               </div>
             </div>
 
-            <div className="mt-4 space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span className="text-slate-500">Received</span>
-                <span className="font-medium">
-                  {formatMoney(totals.paidAmount)}
-                </span>
+            {/* EXCHANGE */}
+            <div className="mt-4 rounded-xl border border-amber-200 bg-white p-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h4 className="text-sm font-semibold text-slate-900">
+                    Exchange / Old Device Received
+                  </h4>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Exchange value is settlement credit, not cash or bank
+                    collection.
+                  </p>
+                </div>
+
+                <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={exchangeEnabled}
+                    onChange={(event) => {
+                      setExchangeEnabled(event.target.checked);
+                      if (!event.target.checked) {
+                        setExchangeValue(0);
+                        setExchangeDeviceName("");
+                        setExchangeImei("");
+                        setExchangeCondition("GOOD");
+                        setExchangeNotes("");
+                      }
+                    }}
+                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  Enable Exchange
+                </label>
               </div>
 
-              <div className="flex justify-between">
-                <span className="text-slate-500">Balance</span>
-                <span className="font-medium">
-                  {formatMoney(totals.balanceAmount)}
-                </span>
+              {exchangeEnabled && (
+                <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="exchangeDeviceName"
+                      className="mb-1 block text-xs font-medium text-slate-600"
+                    >
+                      Old Device Name *
+                    </label>
+                    <input
+                      id="exchangeDeviceName"
+                      value={exchangeDeviceName}
+                      onChange={(event) =>
+                        setExchangeDeviceName(event.target.value)
+                      }
+                      placeholder="e.g. iPhone 13 128GB"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="exchangeImei"
+                      className="mb-1 block text-xs font-medium text-slate-600"
+                    >
+                      Old Device IMEI / Serial
+                    </label>
+                    <input
+                      id="exchangeImei"
+                      value={exchangeImei}
+                      maxLength={15}
+                      onChange={(event) =>
+                        setExchangeImei(
+                          event.target.value.replace(/\D/g, "").slice(0, 15),
+                        )
+                      }
+                      placeholder="15-digit IMEI (optional)"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="exchangeCondition"
+                      className="mb-1 block text-xs font-medium text-slate-600"
+                    >
+                      Device Condition *
+                    </label>
+                    <select
+                      id="exchangeCondition"
+                      value={exchangeCondition}
+                      onChange={(event) =>
+                        setExchangeCondition(event.target.value)
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value="LIKE_NEW">Like New</option>
+                      <option value="EXCELLENT">Excellent</option>
+                      <option value="GOOD">Good</option>
+                      <option value="FAIR">Fair</option>
+                      <option value="DAMAGED">Damaged</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="exchangeValue"
+                      className="mb-1 block text-xs font-medium text-slate-600"
+                    >
+                      Exchange Value (₹)
+                    </label>
+                    <input
+                      id="exchangeValue"
+                      type="number"
+                      min="0"
+                      max={totals.grandTotal}
+                      step="0.01"
+                      value={exchangeValue}
+                      onChange={(event) =>
+                        setExchangeValue(
+                          Math.max(0, Number(event.target.value) || 0),
+                        )
+                      }
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-right text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label
+                      htmlFor="exchangeNotes"
+                      className="mb-1 block text-xs font-medium text-slate-600"
+                    >
+                      Exchange Notes
+                    </label>
+                    <textarea
+                      id="exchangeNotes"
+                      rows={2}
+                      value={exchangeNotes}
+                      onChange={(event) => setExchangeNotes(event.target.value)}
+                      placeholder="Optional device remarks, accessories, scratches, etc."
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* SETTLEMENT SUMMARY */}
+            <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+              <h4 className="mb-3 text-sm font-semibold text-slate-900">
+                Invoice Settlement
+              </h4>
+
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between gap-3">
+                  <span className="text-slate-500">Invoice Total</span>
+                  <span className="font-medium text-slate-900">
+                    {formatMoney(totals.grandTotal)}
+                  </span>
+                </div>
+
+                <div className="flex justify-between gap-3">
+                  <span className="text-amber-700">Exchange Credit</span>
+                  <span className="font-semibold text-amber-700">
+                    − {formatMoney(totals.exchangeValue)}
+                  </span>
+                </div>
+
+                <div className="flex justify-between gap-3 border-t border-slate-100 pt-2">
+                  <span className="text-slate-600">Payable After Exchange</span>
+                  <span className="font-medium text-slate-900">
+                    {formatMoney(totals.payableAfterExchange)}
+                  </span>
+                </div>
+
+                <div className="flex justify-between gap-3">
+                  <span className="text-emerald-700">
+                    Actual Money Received
+                  </span>
+                  <span className="font-semibold text-emerald-700">
+                    − {formatMoney(totals.paidAmount)}
+                  </span>
+                </div>
+
+                <div className="flex justify-between gap-3 border-t border-slate-200 pt-3">
+                  <span className="font-semibold text-slate-900">
+                    Remaining Balance
+                  </span>
+                  <span className="text-lg font-bold text-rose-600">
+                    {formatMoney(totals.balanceAmount)}
+                  </span>
+                </div>
+
+                <div className="flex justify-between gap-3 rounded-lg bg-indigo-50 px-3 py-2">
+                  <span className="font-medium text-indigo-800">
+                    Total Settled (Money + Exchange)
+                  </span>
+                  <span className="font-bold text-indigo-800">
+                    {formatMoney(totals.totalSettled)}
+                  </span>
+                </div>
               </div>
             </div>
           </div>

@@ -101,7 +101,8 @@ const reportDefinitions: ReportDefinition[] = [
   {
     key: "payment-collection",
     title: "Daily Payment Collection",
-    description: "Money received by Cash, UPI, Card and other payment methods.",
+    description:
+      "Daily collections by Cash, UPI, Card, Bank, Other and Exchange.",
     category: "Sales",
     icon: "💳",
     dates: true,
@@ -139,6 +140,8 @@ const moneyFields = new Set([
   "cessAmount",
   "purchasePrice",
   "salePrice",
+  "exchange",
+  "moneyCollected",
 ]);
 
 const hiddenFields = new Set([
@@ -374,6 +377,8 @@ function columnLabel(field: string): string {
     source: "Collection Source",
     partyOrCategory: "Customer / Category",
     bankAccountName: "Cash / Bank Account",
+    exchange: "Exchange Collection",
+    moneyCollected: "Actual Money Collected",
   };
 
   return (
@@ -584,13 +589,16 @@ export default function ReportsPage() {
         ];
       case "payment-collection":
         return [
-          ["Total Collected", summary.total, true],
+          ["Actual Money Collected", summary.moneyCollected, true],
+          ["Exchange Collection", summary.exchange, true],
+          ["Total Settlement", summary.total, true],
           ["Cash", summary.cash, true],
           ["UPI", summary.upi, true],
           ["Card", summary.card, true],
           ["Bank Transfer", summary.bank, true],
           ["Other", summary.other, true],
           ["Transactions", summary.paymentCount],
+          ["Exchange Transactions", summary.exchangeCount],
         ];
       default:
         return [];
