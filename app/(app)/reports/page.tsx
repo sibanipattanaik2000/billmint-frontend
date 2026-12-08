@@ -170,9 +170,8 @@ function getReportRows(key: ReportKey, result: any): ReportRow[] {
     case "sale-summary":
       return Array.isArray(result.daily) ? result.daily : [];
     case "party-wise-sales":
-      return Array.isArray(result) ? result : [];
     case "item-wise-sales":
-      return Array.isArray(result) ? result : [];
+      return Array.isArray(result.data) ? result.data : [];
     case "purchase-summary":
       return Array.isArray(result.suppliers) ? result.suppliers : [];
     case "stock-summary":
@@ -276,7 +275,61 @@ function getReportColumns(key: ReportKey): string[] {
       ];
   }
 }
+function getCsvRows(result: any, fallbackRows: ReportRow[]): ReportRow[] {
+  return Array.isArray(result?.records) ? result.records : fallbackRows;
+}
 
+function getCsvColumns(key: ReportKey, fallbackColumns: string[]): string[] {
+  switch (key) {
+    case "sale-summary":
+      return [
+        "invoiceNumber",
+        "date",
+        "status",
+        "customerName",
+        "customerPhone",
+        "grandTotal",
+        "paidAmount",
+        "balanceAmount",
+      ];
+
+    case "party-wise-sales":
+      return [
+        "invoiceNumber",
+        "date",
+        "status",
+        "customerName",
+        "phone",
+        "grandTotal",
+        "paidAmount",
+        "balanceAmount",
+      ];
+
+    case "item-wise-sales":
+      return [
+        "invoiceNumber",
+        "date",
+        "customerName",
+        "itemName",
+        "quantity",
+        "taxableAmount",
+        "amount",
+      ];
+
+    case "purchase-summary":
+      return [
+        "billNumber",
+        "date",
+        "supplierName",
+        "grandTotal",
+        "paidAmount",
+        "balanceAmount",
+      ];
+
+    default:
+      return fallbackColumns;
+  }
+}
 function getCellValue(row: ReportRow, field: string): unknown {
   if (field === "customer" || field === "supplier") {
     const party = row[field];
@@ -338,8 +391,11 @@ function columnLabel(field: string): string {
     invoiceNumber: "Invoice No.",
     billNumber: "Bill No.",
     customerName: "Customer",
+    customerPhone: "Customer Phone",
     supplierName: "Supplier",
     phone: "Phone",
+    status: "Status",
+    quantity: "Quantity",
     itemName: "Item",
     quantitySold: "Qty Sold",
     lineCount: "Lines",
@@ -392,7 +448,6 @@ function downloadCsv(title: string, rows: ReportRow[], columns: string[]) {
 
   const escapeCsv = (value: unknown) => {
     const text = value === null || value === undefined ? "" : String(value);
-
     return `"${text.replace(/"/g, '""')}"`;
   };
 
@@ -400,7 +455,21 @@ function downloadCsv(title: string, rows: ReportRow[], columns: string[]) {
     columns.map((field) => escapeCsv(columnLabel(field))).join(","),
     ...rows.map((row) =>
       columns
-        .map((field) => escapeCsv(displayCell(field, getCellValue(row, field))))
+        .map((field) => {
+          const value = getCellValue(row, field);
+
+          if (value === null || value === undefined) return escapeCsv("");
+
+          if (value instanceof Date) {
+            return escapeCsv(value.toISOString());
+          }
+
+          if (typeof value === "object") {
+            return escapeCsv(JSON.stringify(value));
+          }
+
+          return escapeCsv(value);
+        })
         .join(","),
     ),
   ].join("\r\n");
@@ -414,10 +483,12 @@ function downloadCsv(title: string, rows: ReportRow[], columns: string[]) {
 
   link.href = url;
   link.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`;
+
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export default function ReportsPage() {
@@ -791,12 +862,17 @@ export default function ReportsPage() {
                   ` • ${from || "All dates"} to ${to || "Today"}`}
               </p>
             </div>
-
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => downloadCsv(selectedReport.title, rows, columns)}
-                disabled={loading || rows.length === 0}
+                onClick={() =>
+                  downloadCsv(
+                    selectedReport.title,
+                    getCsvRows(result, rows),
+                    getCsvColumns(selectedKey, columns),
+                  )
+                }
+                disabled={loading || getCsvRows(result, rows).length === 0}
                 className="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 ↓ Export CSV
