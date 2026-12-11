@@ -88,7 +88,13 @@ const nav = [
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
-export default function Sidebar() {
+export default function Sidebar({
+  businessName,
+  storeCode,
+}: {
+  businessName?: string;
+  storeCode?: string;
+}) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -138,29 +144,29 @@ export default function Sidebar() {
       cancelled = true;
     };
   }, [pathname]);
-  const activeBusiness = Array.isArray(businesses)
-    ? businesses.find((business) => business.isActive)
-    : undefined;
-  async function handleBusinessSwitch(business: Business) {
-    if (business.isActive || switchingBusinessId) return;
+  // const activeBusiness = Array.isArray(businesses)
+  //   ? businesses.find((business) => business.isActive)
+  //   : undefined;
+  // async function handleBusinessSwitch(business: Business) {
+  //   if (business.isActive || switchingBusinessId) return;
 
-    try {
-      setSwitchingBusinessId(business.businessId);
-      setBusinessError("");
+  //   try {
+  //     setSwitchingBusinessId(business.businessId);
+  //     setBusinessError("");
 
-      await api.switchBusiness(business.businessId);
+  //     await api.switchBusiness(business.businessId);
 
-      setBusinessMenuOpen(false);
+  //     setBusinessMenuOpen(false);
 
-      // Reload the app with the newly issued authentication cookie.
-      window.location.reload();
-    } catch (error) {
-      setBusinessError(
-        error instanceof Error ? error.message : "Unable to switch company",
-      );
-      setSwitchingBusinessId(null);
-    }
-  }
+  //     // Reload the app with the newly issued authentication cookie.
+  //     window.location.reload();
+  //   } catch (error) {
+  //     setBusinessError(
+  //       error instanceof Error ? error.message : "Unable to switch company",
+  //     );
+  //     setSwitchingBusinessId(null);
+  //   }
+  // }
 
   async function handleLogout() {
     try {
@@ -179,9 +185,30 @@ export default function Sidebar() {
         </div>
         <span className="font-bold text-white tracking-tight">BillMint</span>
       </div>
+      {/* ACTIVE STORE */}
+      <div className="mx-3 mt-3 mb-2 rounded-lg border border-slate-700 bg-slate-800 p-3">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-lg bg-brand-500/15 text-brand-300 flex items-center justify-center shrink-0">
+            <Building2 className="w-4 h-4" />
+          </div>
 
+          <div className="min-w-0">
+            <p className="text-[10px] uppercase tracking-widest text-slate-400">
+              Active Store
+            </p>
+
+            <p className="text-sm font-semibold text-white truncate">
+              {businessName || "No store selected"}
+            </p>
+
+            {storeCode && (
+              <p className="text-[10px] text-slate-400">{storeCode}</p>
+            )}
+          </div>
+        </div>
+      </div>
       {/* COMPANY SWITCHER */}
-      <div className="px-3 pt-3 pb-2 border-b border-slate-800">
+      {/* <div className="px-3 pt-3 pb-2 border-b border-slate-800">
         <p className="px-2 mb-2 text-[10px] font-semibold uppercase tracking-widest text-slate-500">
           Active Company
         </p>
@@ -290,7 +317,7 @@ export default function Sidebar() {
         {businessError && (
           <p className="mt-2 px-1 text-[10px] text-red-400">{businessError}</p>
         )}
-      </div>
+      </div> */}
 
       <nav
         className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5"

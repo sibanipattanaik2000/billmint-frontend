@@ -27,14 +27,7 @@ export default function LoginPage() {
         password,
         rememberMe,
       );
-
-      const businesses = response.data?.businesses ?? [];
-
-      if (businesses.length > 1) {
-        router.replace("/select-business");
-      } else {
-        router.replace("/dashboard");
-      }
+router.replace("/select-business");
     } catch (err) {
       setError(
         err instanceof ApiError

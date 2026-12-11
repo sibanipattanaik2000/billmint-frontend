@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import { useCallback, useEffect, useState } from 'react';
-import { api, ApiError, formatINR } from '@/lib/api';
+import { useCallback, useEffect, useState } from "react";
+import { api, ApiError, formatINR } from "@/lib/api";
 import {
   TrendingUp,
   ShoppingCart,
@@ -12,8 +12,8 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   RefreshCw,
-} from 'lucide-react';
-import Link from 'next/link';
+} from "lucide-react";
+import Link from "next/link";
 
 interface DashboardData {
   cards: {
@@ -40,18 +40,21 @@ interface DashboardData {
 
 export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-
+  const [activeBusiness, setActiveBusiness] = useState<{
+    name: string;
+    storeCode?: string;
+  } | null>(null);
   const loadDashboard = useCallback(async (showLoader = true) => {
     if (showLoader) setLoading(true);
-    setError('');
+    setError("");
 
     try {
       const response = await api.dashboard();
 
       if (!response?.data?.cards) {
-        throw new Error('The dashboard response is incomplete.');
+        throw new Error("The dashboard response is incomplete.");
       }
 
       setData(response.data as DashboardData);
@@ -61,16 +64,23 @@ export default function DashboardPage() {
           ? err.message
           : err instanceof Error
             ? err.message
-            : 'Unable to load dashboard data.',
+            : "Unable to load dashboard data.",
       );
     } finally {
       setLoading(false);
     }
   }, []);
-
   useEffect(() => {
     void loadDashboard();
 
+    api
+      .me()
+      .then((response) => {
+        setActiveBusiness(response.data?.business ?? null);
+      })
+      .catch((error) => {
+        console.error("Unable to load active store details:", error);
+      });
   }, [loadDashboard]);
 
   if (loading && !data) {
@@ -120,56 +130,56 @@ export default function DashboardPage() {
       value: c?.todaySale,
       sub: `${c?.todaySaleCount ?? 0} invoices`,
       icon: TrendingUp,
-      color: 'text-emerald-600 bg-emerald-50',
+      color: "text-emerald-600 bg-emerald-50",
     },
     {
       label: "Today's Purchase",
       value: c?.todayPurchase,
       sub: `${c?.todayPurchaseCount ?? 0} bills`,
       icon: ShoppingCart,
-      color: 'text-blue-600 bg-blue-50',
+      color: "text-blue-600 bg-blue-50",
     },
     {
-      label: 'Receivables',
+      label: "Receivables",
       value: c?.receivables,
-      sub: 'Outstanding',
+      sub: "Outstanding",
       icon: ArrowUpRight,
-      color: 'text-amber-600 bg-amber-50',
+      color: "text-amber-600 bg-amber-50",
     },
     {
-      label: 'Payables',
+      label: "Payables",
       value: c?.payables,
-      sub: 'To pay',
+      sub: "To pay",
       icon: ArrowDownRight,
-      color: 'text-rose-600 bg-rose-50',
+      color: "text-rose-600 bg-rose-50",
     },
     {
-      label: 'Cash Balance',
+      label: "Cash Balance",
       value: c?.cashBalance,
-      sub: 'In hand',
+      sub: "In hand",
       icon: Wallet,
-      color: 'text-violet-600 bg-violet-50',
+      color: "text-violet-600 bg-violet-50",
     },
     {
-      label: 'Bank Balance',
+      label: "Bank Balance",
       value: c?.bankBalance,
-      sub: 'Accounts',
+      sub: "Accounts",
       icon: Wallet,
-      color: 'text-indigo-600 bg-indigo-50',
+      color: "text-indigo-600 bg-indigo-50",
     },
     {
-      label: 'Stock Value',
+      label: "Stock Value",
       value: c?.stockValue,
-      sub: 'At cost',
+      sub: "At cost",
       icon: Package,
-      color: 'text-cyan-600 bg-cyan-50',
+      color: "text-cyan-600 bg-cyan-50",
     },
     {
-      label: 'Month Profit',
+      label: "Month Profit",
       value: c?.monthProfit,
-      sub: 'Approx.',
+      sub: "Approx.",
       icon: TrendingUp,
-      color: 'text-emerald-600 bg-emerald-50',
+      color: "text-emerald-600 bg-emerald-50",
     },
   ];
 
@@ -179,10 +189,13 @@ export default function DashboardPage() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-slate-900">
-            Dashboard
+            {activeBusiness?.name || "Dashboard"}
           </h1>
+
           <p className="text-sm text-slate-500">
-            Business overview for today
+            {activeBusiness?.storeCode
+              ? `${activeBusiness.storeCode} · Store Dashboard`
+              : "Business overview for today"}
           </p>
         </div>
 
@@ -194,9 +207,7 @@ export default function DashboardPage() {
           aria-label="Refresh dashboard"
           className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-50"
         >
-          <RefreshCw
-            className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`}
-          />
+          <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           <span className="hidden sm:inline">Refresh</span>
         </button>
       </div>
@@ -229,9 +240,7 @@ export default function DashboardPage() {
                 <p className="text-xl font-bold text-slate-900 mt-1">
                   {formatINR(card.value)}
                 </p>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  {card.sub}
-                </p>
+                <p className="text-xs text-slate-400 mt-0.5">{card.sub}</p>
               </div>
 
               <div
@@ -249,9 +258,7 @@ export default function DashboardPage() {
         {/* Recent Sales */}
         <div className="card">
           <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
-            <h2 className="font-semibold text-slate-900">
-              Recent Sales
-            </h2>
+            <h2 className="font-semibold text-slate-900">Recent Sales</h2>
             <Link
               href="/sales"
               className="text-sm text-brand-600 hover:underline"
@@ -277,7 +284,7 @@ export default function DashboardPage() {
                       {s.invoiceNumber}
                     </p>
                     <p className="text-xs text-slate-500">
-                      {s.customer?.name || 'Walk-in'}
+                      {s.customer?.name || "Walk-in"}
                     </p>
                   </div>
 
@@ -287,14 +294,14 @@ export default function DashboardPage() {
                     </p>
                     <span
                       className={`text-xs px-1.5 py-0.5 rounded ${
-                        s.status === 'PAID'
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : s.status === 'PARTIALLY_PAID'
-                            ? 'bg-amber-50 text-amber-700'
-                            : 'bg-slate-100 text-slate-600'
+                        s.status === "PAID"
+                          ? "bg-emerald-50 text-emerald-700"
+                          : s.status === "PARTIALLY_PAID"
+                            ? "bg-amber-50 text-amber-700"
+                            : "bg-slate-100 text-slate-600"
                       }`}
                     >
-                      {String(s.status ?? '').replaceAll('_', ' ')}
+                      {String(s.status ?? "").replaceAll("_", " ")}
                     </span>
                   </div>
                 </Link>
@@ -339,7 +346,7 @@ export default function DashboardPage() {
                   </div>
 
                   <p className="text-sm font-semibold text-amber-600">
-                    {Number(item.currentStock)} {item.unit?.shortName || ''}
+                    {Number(item.currentStock)} {item.unit?.shortName || ""}
                   </p>
                 </div>
               ))
@@ -377,7 +384,7 @@ export default function DashboardPage() {
                       {s.invoiceNumber}
                     </p>
                     <p className="text-xs text-slate-500">
-                      {s.customer?.name || 'Walk-in'}
+                      {s.customer?.name || "Walk-in"}
                     </p>
                   </div>
 
