@@ -92,6 +92,13 @@ interface SaleRow {
   lookupMessage: string;
 }
 
+interface PaymentEntryDraft {
+  id: string;
+  paymentMethod: string;
+  amount: number;
+  reference: string;
+}
+
 function createEmptyRow(): SaleRow {
   return {
     rowId: crypto.randomUUID(),
@@ -194,6 +201,47 @@ export default function NewSalePage() {
   const [exchangeCondition, setExchangeCondition] = useState("GOOD");
   const [exchangeNotes, setExchangeNotes] = useState("");
 
+  const [paymentEntries, setPaymentEntries] = useState<PaymentEntryDraft[]>([
+    {
+      id: "payment-1",
+      paymentMethod: "cash",
+      amount: 0,
+      reference: "",
+    },
+  ]);
+
+  function addPaymentEntry() {
+    setPaymentEntries((current) => [
+      ...current,
+      {
+        id: crypto.randomUUID(),
+        paymentMethod: "cash",
+        amount: 0,
+        reference: "",
+      },
+    ]);
+  }
+
+  function updatePaymentEntry(id: string, patch: Partial<PaymentEntryDraft>) {
+    setPaymentEntries((current) =>
+      current.map((entry) =>
+        entry.id === id ? { ...entry, ...patch } : entry,
+      ),
+    );
+  }
+
+  function removePaymentEntry(id: string) {
+    setPaymentEntries((current) =>
+      current.length > 1
+        ? current.filter((entry) => entry.id !== id)
+        : current.map((entry) => ({
+            ...entry,
+            amount: 0,
+            reference: "",
+          })),
+    );
+  }
+
   /* =========================================================
      TERMS
   ========================================================= */
@@ -272,6 +320,36 @@ export default function NewSalePage() {
 
         setPaymentMethod(sale.paymentMethod || "cash");
         setPaidAmount(numberValue(sale.paidAmount));
+
+        const savedPayments = Array.isArray(sale.payments)
+          ? sale.payments
+              .map((allocation: any, index: number) => {
+                const payment = allocation.paymentIn || {};
+
+                return {
+                  id: `saved-payment-${index}`,
+                  paymentMethod:
+                    payment.paymentMethod || sale.paymentMethod || "cash",
+                  amount: numberValue(allocation.amount ?? payment.amount),
+                  reference: payment.reference || "",
+                };
+              })
+              .filter((entry: PaymentEntryDraft) => entry.amount > 0)
+          : [];
+
+        setPaymentEntries(
+          savedPayments.length > 0
+            ? savedPayments
+            : [
+                {
+                  id: "payment-1",
+                  paymentMethod: sale.paymentMethod || "cash",
+                  amount: numberValue(sale.paidAmount),
+                  reference: "",
+                },
+              ],
+        );
+
         const savedExchangeValue = numberValue(sale.exchangeValue);
 
         setExchangeEnabled(savedExchangeValue > 0);
@@ -759,10 +837,14 @@ export default function NewSalePage() {
 
     const payableAfterExchange = roundMoney(grandTotal - safeExchangeValue);
 
-    const safePaidAmount = Math.min(
-      Math.max(0, numberValue(paidAmount)),
-      payableAfterExchange,
-    );
+    const enteredPaymentTotal = isEditMode
+      ? numberValue(paidAmount)
+      : paymentEntries.reduce(
+          (sum, entry) => sum + Math.max(0, numberValue(entry.amount)),
+          0,
+        );
+
+    const safePaidAmount = Math.min(enteredPaymentTotal, payableAfterExchange);
 
     const balanceAmount = roundMoney(payableAfterExchange - safePaidAmount);
 
@@ -782,8 +864,14 @@ export default function NewSalePage() {
       balanceAmount,
       totalSettled,
     };
-  }, [items, paidAmount, exchangeEnabled, exchangeValue]);
-
+  }, [
+    items,
+    paidAmount,
+    exchangeEnabled,
+    exchangeValue,
+    paymentEntries,
+    isEditMode,
+  ]);
   const paymentStatus =
     totals.balanceAmount <= 0
       ? "PAID"
@@ -848,7 +936,16 @@ export default function NewSalePage() {
       }
     }
 
-    const enteredPaidAmount = numberValue(paidAmount);
+    const enteredPaymentEntries = paymentEntries.filter(
+      (entry) => numberValue(entry.amount) > 0,
+    );
+
+    const enteredPaidAmount = isEditMode
+      ? numberValue(paidAmount)
+      : enteredPaymentEntries.reduce(
+          (sum, entry) => sum + numberValue(entry.amount),
+          0,
+        );
 
     const enteredExchangeValue = exchangeEnabled
       ? numberValue(exchangeValue)
@@ -923,15 +1020,38 @@ export default function NewSalePage() {
             : undefined,
         })),
 
-        paymentMethod: enteredPaidAmount > 0 ? paymentMethod : undefined,
+        // Keep legacy fields for compatibility.
+        paymentMethod:
+          enteredPaymentEntries.length > 0
+            ? enteredPaymentEntries[0].paymentMethod
+            : undefined,
+
         paidAmount: enteredPaidAmount,
+
+        // New payment breakdown. Do not change recorded payments in edit mode.
+        paymentEntries: !isEditMode
+          ? enteredPaymentEntries.map((entry) => ({
+              paymentMethod: entry.paymentMethod,
+              amount: numberValue(entry.amount),
+              reference: entry.reference.trim() || undefined,
+            }))
+          : undefined,
+
+        // Important: these fields were missing from the old create payload.
+        exchangeValue: enteredExchangeValue,
+        exchangeDeviceName:
+          enteredExchangeValue > 0 ? exchangeDeviceName.trim() : undefined,
+        exchangeImei: exchangeImei.trim() || undefined,
+        exchangeCondition:
+          enteredExchangeValue > 0 ? exchangeCondition : undefined,
+        exchangeNotes: exchangeNotes.trim() || undefined,
+
         terms: terms.trim() || undefined,
 
         notes: referenceNo.trim()
           ? `Payment Reference: ${referenceNo.trim()}`
           : undefined,
       };
-
       const response = isEditMode
         ? await api.updateSale(editSaleId!, payload)
         : await api.createSale(payload);
@@ -1490,83 +1610,131 @@ export default function NewSalePage() {
               </p>
             </div>
 
-            {/* DOWN PAYMENT */}
+            {/* MULTIPLE PAYMENTS */}
             <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <div className="mb-3 flex items-center justify-between">
+              <div className="mb-3 flex items-center justify-between gap-3">
                 <div>
                   <h4 className="text-sm font-semibold text-slate-900">
-                    Down Payment
+                    Payment Details
                   </h4>
                   <p className="text-xs text-slate-500">
-                    Actual money received from the customer
+                    Add multiple payment methods for this invoice.
                   </p>
                 </div>
-                <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-                  Money Collection
-                </span>
+
+                {!isEditMode && (
+                  <button
+                    type="button"
+                    onClick={addPaymentEntry}
+                    className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+                  >
+                    + Add Payment
+                  </button>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                <div>
-                  <label
-                    htmlFor="paymentMethod"
-                    className="mb-1 block text-xs font-medium text-slate-600"
+              <div className="space-y-3">
+                {paymentEntries.map((entry, index) => (
+                  <div
+                    key={entry.id}
+                    className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 p-3 md:grid-cols-4"
                   >
-                    Payment Method
-                  </label>
-                  <select
-                    id="paymentMethod"
-                    value={paymentMethod}
-                    onChange={(event) => setPaymentMethod(event.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
-                  >
-                    <option value="cash">Cash</option>
-                    <option value="upi">UPI</option>
-                    <option value="card">Card</option>
-                    <option value="bank">Bank</option>
-                    <option value="other">Other</option>
-                  </select>
-                </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-600">
+                        Payment Method
+                      </label>
+                      <select
+                        value={entry.paymentMethod}
+                        disabled={isEditMode}
+                        onChange={(event) =>
+                          updatePaymentEntry(entry.id, {
+                            paymentMethod: event.target.value,
+                          })
+                        }
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm"
+                      >
+                        <option value="cash">Cash</option>
+                        <option value="upi">UPI / Online</option>
+                        <option value="card">Card</option>
+                        <option value="bank">Bank Transfer</option>
+                        <option value="other">Other</option>
+                      </select>
+                    </div>
 
-                <div>
-                  <label
-                    htmlFor="paidAmount"
-                    className="mb-1 block text-xs font-medium text-slate-600"
-                  >
-                    Down Payment / Received
-                  </label>
-                  <input
-                    id="paidAmount"
-                    type="number"
-                    min="0"
-                    max={totals.payableAfterExchange}
-                    step="0.01"
-                    value={paidAmount}
-                    onChange={(event) =>
-                      setPaidAmount(
-                        Math.max(0, Number(event.target.value) || 0),
-                      )
-                    }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-right text-sm outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-600">
+                        Amount (₹)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={entry.amount}
+                        disabled={isEditMode}
+                        onChange={(event) =>
+                          updatePaymentEntry(entry.id, {
+                            amount: Math.max(
+                              0,
+                              Number(event.target.value) || 0,
+                            ),
+                          })
+                        }
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-right text-sm"
+                      />
+                    </div>
 
-                <div>
-                  <label
-                    htmlFor="referenceNo"
-                    className="mb-1 block text-xs font-medium text-slate-600"
-                  >
-                    Payment Reference
-                  </label>
-                  <input
-                    id="referenceNo"
-                    type="text"
-                    value={referenceNo}
-                    onChange={(event) => setReferenceNo(event.target.value)}
-                    placeholder="Optional"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-600">
+                        Reference
+                      </label>
+                      <input
+                        type="text"
+                        value={entry.reference}
+                        disabled={isEditMode}
+                        onChange={(event) =>
+                          updatePaymentEntry(entry.id, {
+                            reference: event.target.value,
+                          })
+                        }
+                        placeholder="Optional transaction ID"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm"
+                      />
+                    </div>
+
+                    <div className="flex items-end">
+                      {!isEditMode && (
+                        <button
+                          type="button"
+                          onClick={() => removePaymentEntry(entry.id)}
+                          className="w-full rounded-lg border border-red-200 px-3 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50"
+                        >
+                          Remove
+                        </button>
+                      )}
+                      {isEditMode && (
+                        <div className="text-xs text-slate-500">
+                          Recorded payment {index + 1}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-4 flex flex-wrap justify-between gap-2 border-t pt-3 text-sm">
+                <span className="font-medium text-slate-600">
+                  Total money received
+                </span>
+                <span className="font-bold text-emerald-700">
+                  {formatMoney(
+                    isEditMode
+                      ? numberValue(paidAmount)
+                      : paymentEntries.reduce(
+                          (sum, entry) => sum + numberValue(entry.amount),
+                          0,
+                        ),
+                  )}
+                </span>
               </div>
             </div>
 

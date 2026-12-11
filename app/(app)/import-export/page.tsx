@@ -1248,12 +1248,10 @@ export default function ImportExportPage() {
       if (selectedModule === "items") {
         const validationErrors = validateItemRows(previewRows);
 
+        // Show preliminary warnings, but do not block the whole import.
+        // The backend will validate each row and return individual results.
         if (validationErrors.length > 0) {
           setErrors(validationErrors);
-
-          throw new Error(
-            "No items were imported. Correct the row errors and upload again.",
-          );
         }
       }
 

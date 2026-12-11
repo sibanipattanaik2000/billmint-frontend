@@ -583,11 +583,54 @@ export default function SaleInvoicesPage() {
 
       const subtotal = toNumber(sale.subtotal ?? sale.grandTotal);
       const total = toNumber(sale.grandTotal ?? sale.totalAmount);
+
       const received = toNumber(sale.paidAmount);
-      const balance = Math.max(
-        0,
-        toNumber(sale.balanceAmount ?? total - received),
-      );
+      const exchangeValue = toNumber(sale.exchangeValue);
+
+      const balance = Math.max(0, toNumber(sale.balanceAmount));
+
+      const savedPaymentEntries = Array.isArray(sale.payments)
+        ? sale.payments
+            .map((allocation: any) => ({
+              method: allocation.paymentIn?.paymentMethod || "",
+              amount: toNumber(
+                allocation.amount ?? allocation.paymentIn?.amount,
+              ),
+              reference: allocation.paymentIn?.reference || "",
+            }))
+            .filter((entry: any) => entry.amount > 0)
+        : [];
+
+      const paymentBreakdown =
+        savedPaymentEntries.length > 0
+          ? savedPaymentEntries
+          : received > 0
+            ? [
+                {
+                  method: sale.paymentMethod || "cash",
+                  amount: received,
+                  reference: "",
+                },
+              ]
+            : [];
+
+      const paymentRowsHtml = paymentBreakdown
+        .map(
+          (entry: any) => `
+      <div class="summary-line">
+        <span>${esc(
+          String(entry.method).replaceAll("_", " ").toUpperCase(),
+        )}</span>
+        <span>₹ ${money(entry.amount)}</span>
+      </div>
+      ${
+        entry.reference
+          ? `<div class="summary-line"><span>Reference</span><span>${esc(entry.reference)}</span></div>`
+          : ""
+      }
+    `,
+        )
+        .join("");
 
       const paymentMode = String(
         sale.paymentMethod ?? invoice.paymentType ?? "Credit",
@@ -902,20 +945,23 @@ export default function SaleInvoicesPage() {
                 <span>₹ ${money(subtotal)}</span>
               </div>
 
-              <div class="summary-line total">
-                <span>Total</span>
-                <span>₹ ${money(total)}</span>
-              </div>
+             
+<div class="summary-line">
+  <span>Exchange Credit</span>
+  <span>₹ ${money(exchangeValue)}</span>
+</div>
 
-              <div class="summary-line">
-                <span>Received</span>
-                <span>₹ ${money(received)}</span>
-              </div>
+${paymentRowsHtml}
 
-              <div class="summary-line">
-                <span>Balance</span>
-                <span>₹ ${money(balance)}</span>
-              </div>
+<div class="summary-line">
+  <span>Money Received</span>
+  <span>₹ ${money(received)}</span>
+</div>
+
+<div class="summary-line">
+  <span>Balance</span>
+  <span>₹ ${money(balance)}</span>
+</div>
 
               <div class="summary-line payment-line">
                 <span>Payment mode</span>
