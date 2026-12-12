@@ -1,9 +1,9 @@
-
 "use client";
 
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import BarcodeScanner from "@/components/BarcodeScanner";
 import {
   ArrowLeft,
   Barcode,
@@ -95,8 +95,7 @@ const initialForm: FormState = {
 const inputClass =
   "h-10 w-full rounded border border-[#d6dce5] bg-white px-3 text-[13px] text-[#252b36] outline-none transition placeholder:text-[#a0a8b5] hover:border-[#aeb8c7] focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
 
-const labelClass =
-  "mb-1.5 block text-[12px] font-medium text-[#535d6c]";
+const labelClass = "mb-1.5 block text-[12px] font-medium text-[#535d6c]";
 
 function Field({
   label,
@@ -257,11 +256,9 @@ export default function NewItemPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [barcodeScannerOpen, setBarcodeScannerOpen] = useState(false);
 
-  const update = <K extends keyof FormState>(
-    key: K,
-    value: FormState[K],
-  ) => {
+  const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((previous) => ({ ...previous, [key]: value }));
   };
 
@@ -272,8 +269,9 @@ export default function NewItemPage() {
       try {
         setLoadingMasters(true);
 
-        const [mastersResponse, storesResponse, meResponse] =
-          await Promise.all([api.itemMasters(), api.stores(), api.me()]);
+        const [mastersResponse, storesResponse, meResponse] = await Promise.all(
+          [api.itemMasters(), api.stores(), api.me()],
+        );
 
         if (cancelled) return;
 
@@ -282,8 +280,7 @@ export default function NewItemPage() {
         setBrands(mastersResponse.data.brands ?? []);
         setStores(storesResponse.data ?? []);
 
-        const activeStoreCode =
-          meResponse.data?.business?.storeCode ?? "";
+        const activeStoreCode = meResponse.data?.business?.storeCode ?? "";
 
         setForm((previous) => ({
           ...previous,
@@ -292,9 +289,7 @@ export default function NewItemPage() {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof Error
-              ? err.message
-              : "Unable to load item masters.",
+            err instanceof Error ? err.message : "Unable to load item masters.",
           );
         }
       } finally {
@@ -341,9 +336,7 @@ export default function NewItemPage() {
       update("imageUrl", response.data.url);
       setSuccess("Item image uploaded successfully.");
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Image upload failed.",
-      );
+      setError(err instanceof Error ? err.message : "Image upload failed.");
     } finally {
       setUploading(false);
       event.target.value = "";
@@ -450,8 +443,7 @@ export default function NewItemPage() {
         trackBatch: form.trackBatch,
         trackExpiry: form.trackExpiry,
         onlineStoreEnabled: form.onlineStoreEnabled,
-        onlineStoreDescription:
-          form.onlineStoreDescription.trim() || undefined,
+        onlineStoreDescription: form.onlineStoreDescription.trim() || undefined,
       };
 
       await api.createItem(payload);
@@ -469,9 +461,7 @@ export default function NewItemPage() {
         router.refresh();
       }
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Unable to create item.",
-      );
+      setError(err instanceof Error ? err.message : "Unable to create item.");
     } finally {
       setSaving(false);
     }
@@ -673,9 +663,7 @@ export default function NewItemPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() =>
-                    router.push("/settings/units")
-                  }
+                  onClick={() => router.push("/settings/units")}
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[#d6dce5] bg-white text-[#667386] hover:bg-slate-50"
                   title="Manage units"
                 >
@@ -685,20 +673,46 @@ export default function NewItemPage() {
             </Field>
 
             <Field label="Barcode">
-              <div className="relative">
-                <Barcode
-                  size={15}
-                  className="absolute left-3 top-3 text-[#929baa]"
-                />
-                <input
-                  className={`${inputClass} pl-9`}
-                  value={form.barcode}
-                  onChange={(e) => update("barcode", e.target.value)}
-                  placeholder="Scan or enter barcode"
-                  maxLength={100}
-                />
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <Barcode
+                    size={15}
+                    className="absolute left-3 top-3 text-[#929baa]"
+                  />
+
+                  <input
+                    className={`${inputClass} pl-9`}
+                    value={form.barcode}
+                    onChange={(e) => update("barcode", e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") e.preventDefault();
+                    }}
+                    placeholder="Scan or enter barcode"
+                    maxLength={100}
+                    autoComplete="off"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setBarcodeScannerOpen(true)}
+                  className="flex h-10 shrink-0 items-center gap-2 rounded border border-blue-200 bg-blue-50 px-3 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                >
+                  <Camera size={16} />
+                  Scan
+                </button>
               </div>
             </Field>
+
+            {barcodeScannerOpen && (
+              <BarcodeScanner
+                onDetected={(barcode) => {
+                  update("barcode", barcode);
+                  setBarcodeScannerOpen(false);
+                }}
+                onClose={() => setBarcodeScannerOpen(false)}
+              />
+            )}
 
             <Field label="HSN / SAC Code">
               <input
@@ -715,9 +729,7 @@ export default function NewItemPage() {
                 <select
                   className={`${inputClass} appearance-none pr-8`}
                   value={form.sourceStoreCode}
-                  onChange={(e) =>
-                    update("sourceStoreCode", e.target.value)
-                  }
+                  onChange={(e) => update("sourceStoreCode", e.target.value)}
                 >
                   <option value="">Not specified</option>
                   {stores.map((store) => (
@@ -804,10 +816,7 @@ export default function NewItemPage() {
               <IndianRupee size={15} />
               Pricing
             </TabButton>
-            <TabButton
-              active={tab === "stock"}
-              onClick={() => setTab("stock")}
-            >
+            <TabButton active={tab === "stock"} onClick={() => setTab("stock")}>
               <Package size={15} />
               Stock
             </TabButton>
@@ -933,9 +942,7 @@ export default function NewItemPage() {
                       step="0.001"
                       className={inputClass}
                       value={form.openingStock}
-                      onChange={(e) =>
-                        update("openingStock", e.target.value)
-                      }
+                      onChange={(e) => update("openingStock", e.target.value)}
                     />
                   </Field>
                   <Field label="Minimum Stock Alert">
@@ -945,9 +952,7 @@ export default function NewItemPage() {
                       step="0.001"
                       className={inputClass}
                       value={form.minimumStock}
-                      onChange={(e) =>
-                        update("minimumStock", e.target.value)
-                      }
+                      onChange={(e) => update("minimumStock", e.target.value)}
                     />
                   </Field>
                 </div>
@@ -1026,9 +1031,7 @@ export default function NewItemPage() {
 
                 <Toggle
                   checked={form.onlineStoreEnabled}
-                  onChange={(value) =>
-                    update("onlineStoreEnabled", value)
-                  }
+                  onChange={(value) => update("onlineStoreEnabled", value)}
                   label="Show this item in Online Store"
                   description="Enables the online-store listing flag for this item. Publishing still depends on your online-store integration."
                 />

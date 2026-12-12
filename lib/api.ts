@@ -179,38 +179,38 @@ export const api = {
   /* =======================================================
      MULTI-COMPANY ACCESS
   ======================================================= */
-myBusinesses: () =>
-  request<
-    ApiSuccess<
-      Array<{
-        membershipId: string;
-        businessId: string;
-        name: string;
-        storeCode: string;
-        city: string | null;
-        state: string | null;
-        gstin: string | null;
-        setupCompleted: boolean;
-        role: string;
-        isOwner: boolean;
-        isActive: boolean;
-        hasStorePassword: boolean;
-        canManageStorePasswords: boolean;
-      }>
-    >
-  >("/business-access/list"),
+  myBusinesses: () =>
+    request<
+      ApiSuccess<
+        Array<{
+          membershipId: string;
+          businessId: string;
+          name: string;
+          storeCode: string;
+          city: string | null;
+          state: string | null;
+          gstin: string | null;
+          setupCompleted: boolean;
+          role: string;
+          isOwner: boolean;
+          isActive: boolean;
+          hasStorePassword: boolean;
+          canManageStorePasswords: boolean;
+        }>
+      >
+    >("/business-access/list"),
 
-switchBusiness: (businessId: string, password: string) =>
-  request<ApiSuccess<any>>("/business-access/switch", {
-    method: "POST",
-    body: JSON.stringify({ businessId, password }),
-  }),
+  switchBusiness: (businessId: string, password: string) =>
+    request<ApiSuccess<any>>("/business-access/switch", {
+      method: "POST",
+      body: JSON.stringify({ businessId, password }),
+    }),
 
-setStorePassword: (businessId: string, password: string) =>
-  request<ApiSuccess<any>>("/business-access/set-store-password", {
-    method: "POST",
-    body: JSON.stringify({ businessId, password }),
-  }),
+  setStorePassword: (businessId: string, password: string) =>
+    request<ApiSuccess<any>>("/business-access/set-store-password", {
+      method: "POST",
+      body: JSON.stringify({ businessId, password }),
+    }),
 
   createBusiness: (data: {
     businessName: string;
@@ -391,20 +391,33 @@ setStorePassword: (businessId: string, password: string) =>
       }>
     >("/item-masters"),
 
-  uploadItemImage: (file: File) => {
+  uploadItemImage: async (file: File) => {
     const formData = new FormData();
     formData.append("file", file);
 
-    return request<
+    const response = await request<
       ApiSuccess<{
-        key: string;
-        url: string;
+        id: string;
       }>
     >("/item-images", {
       method: "POST",
       body: formData,
     });
+
+    const imageUrl = `${API_URL.replace(/\/+$/, "")}/item-images/${encodeURIComponent(
+      response.data.id,
+    )}`;
+
+    return {
+      ...response,
+      data: {
+        id: response.data.id,
+        key: response.data.id,
+        url: imageUrl,
+      },
+    };
   },
+
   createItem: (data: Record<string, any>) =>
     request<ApiSuccess<any>>("/items", {
       method: "POST",

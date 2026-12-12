@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { Camera } from "lucide-react";
+import BarcodeScanner from "@/components/BarcodeScanner";
 import {
   AlertCircle,
   ArrowLeft,
@@ -281,7 +283,7 @@ export default function EditItemPage() {
   const router = useRouter();
 
   const id = typeof params.id === "string" ? params.id : "";
-
+  const [barcodeScannerOpen, setBarcodeScannerOpen] = useState(false);
   const [item, setItem] = useState<Item | null>(null);
 
   const [form, setForm] = useState<FormState | null>(null);
@@ -871,11 +873,34 @@ export default function EditItemPage() {
                 </Field>
 
                 <Field label="Barcode">
-                  <Input
-                    value={form.barcode}
-                    onChange={(value) => updateForm("barcode", value)}
-                    placeholder="Enter or scan barcode"
-                  />
+                  <div className="flex gap-2">
+                    <div className="flex-1">
+                      <Input
+                        value={form.barcode}
+                        onChange={(value) => updateForm("barcode", value)}
+                        placeholder="Enter or scan barcode"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setBarcodeScannerOpen(true)}
+                      className="flex shrink-0 items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                    >
+                      <Camera size={16} />
+                      Scan
+                    </button>
+                  </div>
+
+                  {barcodeScannerOpen && (
+                    <BarcodeScanner
+                      onDetected={(barcode) => {
+                        updateForm("barcode", barcode);
+                        setBarcodeScannerOpen(false);
+                      }}
+                      onClose={() => setBarcodeScannerOpen(false)}
+                    />
+                  )}
                 </Field>
 
                 <Field

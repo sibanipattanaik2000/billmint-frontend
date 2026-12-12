@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError, api } from "@/lib/api";
+import { Camera } from "lucide-react";
+import BarcodeScanner from "@/components/BarcodeScanner";
 
 interface Customer {
   id: string;
@@ -161,7 +163,9 @@ export default function NewSalePage() {
   const searchParams = useSearchParams();
   const editSaleId = searchParams.get("edit");
   const isEditMode = Boolean(editSaleId);
-
+  const [barcodeScannerRowId, setBarcodeScannerRowId] = useState<string | null>(
+    null,
+  );
   const [originalInvoiceNumber, setOriginalInvoiceNumber] = useState("");
   const [loadingExistingSale, setLoadingExistingSale] = useState(false);
   /* =========================================================
@@ -574,15 +578,14 @@ export default function NewSalePage() {
      ITEM CODE LOOKUP
   ========================================================= */
 
-  async function lookupItem(rowId: string) {
+  async function lookupItem(rowId: string, scannedCode?: string) {
     const row = items.find((item) => item.rowId === rowId);
 
     if (!row) {
       return;
     }
 
-    const code = row.itemCode.trim();
-
+    const code = (scannedCode ?? row.itemCode).trim();
     if (!code) {
       return;
     }
@@ -594,9 +597,19 @@ export default function NewSalePage() {
 
     try {
       const isImei = /^\d{15}$/.test(code);
-      const response = isImei
-        ? await api.itemByImei(code)
-        : await api.itemByCode(code);
+
+      let response;
+
+      if (isImei) {
+        response = await api.itemByImei(code);
+      } else {
+        try {
+          response = await api.itemByCode(code);
+        } catch {
+          response = await api.itemByBarcode(code);
+        }
+      }
+
       const item = response.data as ItemLookupResult;
 
       const currentStock = numberValue(item.currentStock);
@@ -1305,30 +1318,44 @@ export default function NewSalePage() {
                       </td>
 
                       {/* ITEM CODE */}
-                      <td className="px-3 py-3 min-w-[190px]">
-                        <input
-                          type="text"
-                          value={row.itemCode}
-                          onChange={(event) =>
-                            handleItemCodeChange(row.rowId, event.target.value)
-                          }
-                          onBlur={() => lookupItem(row.rowId)}
-                          onKeyDown={(event) => {
-                            if (event.key === "Enter") {
-                              event.preventDefault();
-                              lookupItem(row.rowId);
+                      <td className="px-3 py-3 min-w-[220px]">
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={row.itemCode}
+                            onChange={(event) =>
+                              handleItemCodeChange(
+                                row.rowId,
+                                event.target.value,
+                              )
                             }
-                          }}
-                          placeholder="Enter item code or 15-digit IMEI"
-                          className={`w-full border rounded-md px-2.5 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 ${
-                            row.lookupStatus === "error"
-                              ? "border-red-400"
-                              : row.lookupStatus === "success"
-                                ? "border-emerald-400"
-                                : "border-slate-300"
-                          }`}
-                          autoComplete="off"
-                        />
+                            onBlur={() => lookupItem(row.rowId)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.preventDefault();
+                                lookupItem(row.rowId);
+                              }
+                            }}
+                            placeholder="Item code, barcode or IMEI"
+                            className={`min-w-0 w-full border rounded-md px-2.5 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500 ${
+                              row.lookupStatus === "error"
+                                ? "border-red-400"
+                                : row.lookupStatus === "success"
+                                  ? "border-emerald-400"
+                                  : "border-slate-300"
+                            }`}
+                            autoComplete="off"
+                          />
+
+                          <button
+                            type="button"
+                            title="Scan item barcode"
+                            onClick={() => setBarcodeScannerRowId(row.rowId)}
+                            className="shrink-0 rounded-md border border-blue-200 bg-blue-50 px-2.5 text-blue-700 hover:bg-blue-100"
+                          >
+                            <Camera size={17} />
+                          </button>
+                        </div>
 
                         {row.lookupStatus === "loading" && (
                           <div className="mt-1 text-xs text-blue-600">
@@ -1348,6 +1375,17 @@ export default function NewSalePage() {
                           >
                             {row.lookupMessage}
                           </div>
+                        )}
+
+                        {barcodeScannerRowId === row.rowId && (
+                          <BarcodeScanner
+                            onDetected={(barcode) => {
+                              setBarcodeScannerRowId(null);
+                              handleItemCodeChange(row.rowId, barcode);
+                              void lookupItem(row.rowId, barcode);
+                            }}
+                            onClose={() => setBarcodeScannerRowId(null)}
+                          />
                         )}
                       </td>
 
