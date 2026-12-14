@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ApiError, api } from "@/lib/api";
-import { Camera } from "lucide-react";
+import { Barcode } from "lucide-react";
 import BarcodeScanner from "@/components/BarcodeScanner";
 
 interface Customer {
@@ -1353,7 +1353,7 @@ export default function NewSalePage() {
                             onClick={() => setBarcodeScannerRowId(row.rowId)}
                             className="shrink-0 rounded-md border border-blue-200 bg-blue-50 px-2.5 text-blue-700 hover:bg-blue-100"
                           >
-                            <Camera size={17} />
+                            <Barcode size={17} />
                           </button>
                         </div>
 

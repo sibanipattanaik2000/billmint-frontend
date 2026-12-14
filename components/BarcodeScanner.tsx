@@ -2,8 +2,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BrowserMultiFormatReader } from "@zxing/browser";
-import { X, Camera } from "lucide-react";
+import { Barcode, X } from "lucide-react";
 
 type Props = {
   onDetected: (barcode: string) => void;
@@ -11,85 +10,33 @@ type Props = {
 };
 
 export default function BarcodeScanner({ onDetected, onClose }: Props) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const onDetectedRef = useRef(onDetected);
-  const [error, setError] = useState("");
-  const [starting, setStarting] = useState(true);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [barcode, setBarcode] = useState("");
 
   useEffect(() => {
-    onDetectedRef.current = onDetected;
-  }, [onDetected]);
-
-  useEffect(() => {
-    let active = true;
-    let controls: { stop: () => void } | undefined;
-    const reader = new BrowserMultiFormatReader();
-
-    async function startScanner() {
-      try {
-        if (!navigator.mediaDevices?.getUserMedia) {
-          throw new Error("Camera access requires HTTPS or localhost.");
-        }
-
-        const devices =
-          await BrowserMultiFormatReader.listVideoInputDevices();
-
-        if (!active) return;
-
-        if (!devices.length) {
-          throw new Error("No camera was found on this device.");
-        }
-
-        const preferredCamera =
-          devices.find((device) =>
-            /back|rear|environment/i.test(device.label),
-          ) ?? devices[0];
-
-        controls = await reader.decodeFromVideoDevice(
-          preferredCamera.deviceId,
-          videoRef.current!,
-          (result) => {
-            if (!active || !result) return;
-
-            const value = result.getText().trim();
-
-            if (value) {
-              active = false;
-              controls?.stop();
-              onDetectedRef.current(value);
-            }
-          },
-        );
-
-        if (active) setStarting(false);
-        else controls.stop();
-      } catch (err) {
-        if (active) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Unable to start the camera scanner.",
-          );
-          setStarting(false);
-        }
-      }
-    }
-
-    void startScanner();
-
-    return () => {
-      active = false;
-      controls?.stop();
-    };
+    inputRef.current?.focus();
   }, []);
 
+  function submitBarcode(event?: React.FormEvent) {
+    event?.preventDefault();
+
+    const value = barcode.trim();
+
+    if (!value) {
+      inputRef.current?.focus();
+      return;
+    }
+
+    onDetected(value);
+  }
+
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4">
-      <div className="w-full max-w-lg overflow-hidden rounded-xl bg-white shadow-2xl">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4">
+      <div className="w-full max-w-md overflow-hidden rounded-xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <div className="flex items-center gap-2 font-semibold text-slate-800">
-            <Camera size={18} />
-            Scan Barcode
+            <Barcode size={20} />
+            Barcode Scanner
           </div>
 
           <button
@@ -102,42 +49,65 @@ export default function BarcodeScanner({ onDetected, onClose }: Props) {
           </button>
         </div>
 
-        <div className="p-4">
-          <div className="relative overflow-hidden rounded-lg bg-black">
-            <video
-              ref={videoRef}
-              className="h-72 w-full object-cover"
-              muted
-              playsInline
-            />
+        <form onSubmit={submitBarcode} className="space-y-4 p-5">
+          <div className="rounded-lg bg-blue-50 p-4 text-center">
+            <Barcode className="mx-auto mb-2 text-blue-600" size={36} />
 
-            <div className="pointer-events-none absolute inset-x-8 top-1/2 h-24 -translate-y-1/2 rounded-lg border-2 border-red-400" />
+            <p className="text-sm font-semibold text-slate-800">
+              Ready to scan
+            </p>
+
+            <p className="mt-1 text-xs text-slate-500">
+              Connect your USB or Bluetooth barcode scanner and scan a product.
+            </p>
           </div>
 
-          {starting && !error && (
-            <p className="mt-3 text-center text-sm text-blue-600">
-              Starting camera...
-            </p>
-          )}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-slate-700">
+              Barcode
+            </label>
 
-          {error && (
-            <p className="mt-3 rounded-md bg-red-50 p-3 text-sm text-red-700">
-              {error}
-            </p>
-          )}
+            <input
+              ref={inputRef}
+              autoFocus
+              type="text"
+              value={barcode}
+              onChange={(event) => setBarcode(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === "Tab") {
+                  event.preventDefault();
+                  submitBarcode();
+                }
+              }}
+              placeholder="Scan barcode here..."
+              autoComplete="off"
+              className="h-12 w-full rounded-lg border border-blue-300 px-3 text-center text-lg tracking-wider outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            />
+          </div>
 
-          <p className="mt-3 text-center text-xs text-slate-500">
-            Hold the barcode inside the box. Scanning will happen automatically.
+          <p className="text-center text-xs text-slate-500">
+            The scanner will enter the barcode automatically. Press Enter to
+            submit if needed.
           </p>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="mt-4 w-full rounded-lg bg-slate-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-900"
-          >
-            Close Scanner
-          </button>
-        </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="submit"
+              disabled={!barcode.trim()}
+              className="flex-1 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Find Product
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );
