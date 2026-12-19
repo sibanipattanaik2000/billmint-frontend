@@ -23,7 +23,13 @@ type InventoryItem = {
   trackSerial?: boolean;
   unit?: string | { shortName?: string | null } | null;
 };
-
+type BankAccountOption = {
+  id: string;
+  name: string;
+  isCash: boolean;
+  currentBalance: number | string;
+  status: string;
+};
 type PurchaseRow = {
   id: string;
   itemId: string;
@@ -116,7 +122,9 @@ export default function NewPurchasePage() {
   const [paymentType, setPaymentType] = useState("CASH");
   const [referenceNo, setReferenceNo] = useState("");
   const [paid, setPaid] = useState(true);
-
+  const [bankAccounts, setBankAccounts] = useState<BankAccountOption[]>([]);
+  const [bankAccountId, setBankAccountId] = useState("");
+  const [paidAmount, setPaidAmount] = useState("0");
   const [purchaseDate, setPurchaseDate] = useState(() => {
     const date = new Date();
 
@@ -141,10 +149,16 @@ export default function NewPurchasePage() {
       setLoadError("");
 
       try {
-        const [supplierResponse, itemResponse] = await Promise.all([
-          api.suppliers({ page: 1, limit: 100 }),
-          api.items({ page: 1, limit: 100 }),
-        ]);
+        const [supplierResponse, itemResponse, accountResponse] =
+          await Promise.all([
+            api.suppliers({ page: 1, limit: 100 }),
+            api.items({ page: 1, limit: 100 }),
+            api.cashBankAccounts({
+              page: 1,
+              limit: 100,
+              status: "ACTIVE",
+            }),
+          ]);
 
         if (!active) return;
 
@@ -154,7 +168,17 @@ export default function NewPurchasePage() {
         );
 
         setSuppliers(activeSuppliers);
+        const activeAccounts = (accountResponse.data ?? []).filter(
+          (account: BankAccountOption) => account.status === "ACTIVE",
+        );
 
+        setBankAccounts(activeAccounts);
+
+        setBankAccountId(
+          activeAccounts.find((account) => account.isCash)?.id ??
+            activeAccounts[0]?.id ??
+            "",
+        );
         const requestedSupplierId = new URLSearchParams(
           window.location.search,
         ).get("supplier");
@@ -420,7 +444,21 @@ export default function NewPurchasePage() {
     }
 
     const invoiceTotal = Number(totals.total.toFixed(2));
+    const paymentNow = Number(paidAmount);
 
+    if (
+      !Number.isFinite(paymentNow) ||
+      paymentNow < 0 ||
+      paymentNow > invoiceTotal
+    ) {
+      setSaveError("Paid amount must be between zero and the purchase total.");
+      return;
+    }
+
+    if (paymentNow > 0 && !bankAccountId) {
+      setSaveError("Select a cash or bank account before recording a payment.");
+      return;
+    }
     const notes = [
       billingName.trim() ? `Billing name: ${billingName.trim()}` : "",
       phone.trim() ? `Phone: ${phone.trim()}` : "",
@@ -437,7 +475,8 @@ export default function NewPurchasePage() {
       supplierId,
       date: new Date(`${purchaseDate}T12:00:00`).toISOString(),
       paymentMethod: PAYMENT_METHODS[paymentType] ?? "cash",
-      paidAmount: paid ? invoiceTotal : 0,
+      paidAmount: paymentNow,
+      bankAccountId: paymentNow > 0 ? bankAccountId : null,
       notes,
       items: validRows.map((row) => {
         const serialNumbers = parseIdentifiers(row.serialNumbersText);
@@ -907,11 +946,12 @@ export default function NewPurchasePage() {
           <label className="text-xs font-medium text-gray-500">
             Payment Method
           </label>
+
           <select
             value={paymentType}
             onChange={(event) => setPaymentType(event.target.value)}
             disabled={saving}
-            className="mt-1 block rounded-md border px-3 py-2 text-sm"
+            className="mt-1 block w-full rounded-md border px-3 py-2 text-sm"
           >
             <option value="CASH">Cash</option>
             <option value="BANK">Bank</option>
@@ -920,26 +960,68 @@ export default function NewPurchasePage() {
             <option value="OTHERS">Other</option>
           </select>
 
-          <label className="mt-4 flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={paid}
-              onChange={(event) => setPaid(event.target.checked)}
-              disabled={saving}
-            />
-            Mark invoice as fully paid
+          <label className="mt-4 block text-xs font-medium text-gray-500">
+            Paid From Account
           </label>
 
-          <div className="mt-2 flex justify-between text-sm">
+          <select
+            value={bankAccountId}
+            onChange={(event) => setBankAccountId(event.target.value)}
+            disabled={saving || bankAccounts.length === 0}
+            className="mt-1 block w-full rounded-md border px-3 py-2 text-sm"
+          >
+            <option value="">Select cash/bank account</option>
+
+            {bankAccounts.map((account) => (
+              <option key={account.id} value={account.id}>
+                {account.name}
+                {account.isCash ? " (Cash)" : " (Bank)"}
+              </option>
+            ))}
+          </select>
+
+          {bankAccounts.length === 0 && (
+            <p className="mt-1 text-xs text-amber-700">
+              Create an active cash or bank account before recording a payment.
+            </p>
+          )}
+
+          <label className="mt-4 block text-xs font-medium text-gray-500">
+            Amount Paid Now
+          </label>
+
+          <input
+            type="number"
+            min="0"
+            max={totals.total}
+            step="0.01"
+            value={paidAmount}
+            onChange={(event) => setPaidAmount(event.target.value)}
+            disabled={saving}
+            className="mt-1 block w-full rounded-md border px-3 py-2 text-sm"
+          />
+
+          <div className="mt-3 flex justify-between text-sm">
             <span className="text-gray-600">Paid now</span>
-            <span>{money(paid ? totals.total : 0)}</span>
+            <span className="font-medium">
+              {money(Math.max(0, Number(paidAmount) || 0))}
+            </span>
           </div>
 
-          <div className="mt-1 flex justify-between text-sm">
+          <div className="mt-2 flex justify-between text-sm">
             <span className="text-gray-600">Outstanding balance</span>
             <span className="font-semibold">
-              {money(paid ? 0 : totals.total)}
+              {money(
+                Math.max(
+                  0,
+                  totals.total - Math.max(0, Number(paidAmount) || 0),
+                ),
+              )}
             </span>
+          </div>
+          <div className="mt-2 text-xs text-gray-500">
+            Enter zero for an unpaid purchase, the full amount for a fully paid
+            purchase, or any amount in between for a partial payment.
           </div>
         </div>
       </div>

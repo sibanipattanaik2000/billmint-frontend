@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -74,12 +73,7 @@ function transactionLabel(type: string): string {
 }
 
 function isIncoming(type: string): boolean {
-  return [
-    "OPENING",
-    "DEPOSIT",
-    "TRANSFER_IN",
-    "RECEIPT",
-  ].includes(type);
+  return ["OPENING", "DEPOSIT", "TRANSFER_IN", "RECEIPT"].includes(type);
 }
 
 export default function CashBankPage() {
@@ -93,7 +87,6 @@ export default function CashBankPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-
   const [paymentDirection, setPaymentDirection] =
     useState<PaymentDirection | null>(null);
   const [paymentSaving, setPaymentSaving] = useState(false);
@@ -159,8 +152,7 @@ export default function CashBankPage() {
         statementResults
           .flat()
           .sort(
-            (a, b) =>
-              new Date(b.date).getTime() - new Date(a.date).getTime(),
+            (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
           ),
       );
     } catch (err) {
@@ -314,9 +306,12 @@ export default function CashBankPage() {
       return;
     }
 
-    if (!accountIsCash && ifsc.trim() &&
-      !/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/.test(ifsc.trim())) {
-      setAccountError("Enter a valid IFSC code or leave it blank.");
+    if (
+      !accountIsCash &&
+      ifsc.trim() &&
+      !/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/.test(ifsc.trim())
+    ) {
+      setAccountError("Enter a valid IFSC code");
       return;
     }
 
@@ -356,7 +351,9 @@ export default function CashBankPage() {
     <div className="flex-1 flex flex-col bg-white overflow-hidden">
       <div className="px-6 py-4 border-b flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-gray-800">Cash &amp; Bank</h1>
+          <h1 className="text-xl font-semibold text-gray-800">
+            Cash &amp; Bank
+          </h1>
           <p className="text-sm text-gray-500 mt-1">
             Manage account balances and money movements.
           </p>
@@ -500,8 +497,13 @@ export default function CashBankPage() {
                     const amount = amountOf(txn.amount);
 
                     return (
-                      <tr key={`${txn.accountId}-${txn.id}`} className="border-b hover:bg-gray-50">
-                        <td className="py-3 px-4 whitespace-nowrap">{formatDate(txn.date)}</td>
+                      <tr
+                        key={`${txn.accountId}-${txn.id}`}
+                        className="border-b hover:bg-gray-50"
+                      >
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          {formatDate(txn.date)}
+                        </td>
                         <td className="py-3 px-4">
                           <span
                             className={`text-xs px-2 py-1 rounded-full font-medium ${
@@ -521,10 +523,16 @@ export default function CashBankPage() {
                         <td className="py-3 px-4 whitespace-nowrap">
                           {txn.accountName}
                         </td>
-                        <td className={`py-3 px-4 text-right font-medium whitespace-nowrap ${
-                          incoming ? "text-green-600" : "text-red-600"
-                        }`}>
-                          {incoming ? "+" : txn.type === "ADJUSTMENT" ? "" : "−"}{" "}
+                        <td
+                          className={`py-3 px-4 text-right font-medium whitespace-nowrap ${
+                            incoming ? "text-green-600" : "text-red-600"
+                          }`}
+                        >
+                          {incoming
+                            ? "+"
+                            : txn.type === "ADJUSTMENT"
+                              ? ""
+                              : "−"}{" "}
                           {formatINR(amount)}
                         </td>
                         <td className="py-3 px-4 text-right whitespace-nowrap">
@@ -562,7 +570,9 @@ export default function CashBankPage() {
 
             {activeAccounts.length === 0 ? (
               <div className="border border-dashed rounded-xl py-14 px-6 text-center">
-                <div className="font-medium text-gray-800">No cash or bank accounts yet</div>
+                <div className="font-medium text-gray-800">
+                  No cash or bank accounts yet
+                </div>
                 <p className="text-sm text-gray-500 mt-2">
                   Add an account to record payments and track balances.
                 </p>
@@ -579,17 +589,23 @@ export default function CashBankPage() {
                 {activeAccounts.map((account) => (
                   <div key={account.id} className="border rounded-xl p-5">
                     <div className="flex items-start gap-3 mb-4">
-                      <div className={`w-12 h-12 rounded-full flex items-center justify-center text-2xl ${
-                        account.isCash ? "bg-green-100" : "bg-blue-100"
-                      }`}>
+                      <div
+                        className={`w-12 h-12 rounded-full flex items-center justify-center text-2xl ${
+                          account.isCash ? "bg-green-100" : "bg-blue-100"
+                        }`}
+                      >
                         {account.isCash ? "💵" : "🏦"}
                       </div>
                       <div className="min-w-0">
-                        <div className="font-semibold break-words">{account.name}</div>
+                        <div className="font-semibold break-words">
+                          {account.name}
+                        </div>
                         <div className="text-sm text-gray-500">
                           {account.isCash
                             ? "Cash account"
-                            : [account.bankName, account.branch].filter(Boolean).join(" · ") || "Bank account"}
+                            : [account.bankName, account.branch]
+                                .filter(Boolean)
+                                .join(" · ") || "Bank account"}
                         </div>
                         {!account.isCash && account.accountNumber && (
                           <div className="text-xs text-gray-500 mt-1">
@@ -598,9 +614,11 @@ export default function CashBankPage() {
                         )}
                       </div>
                     </div>
-                    <div className={`text-2xl font-bold mb-1 ${
-                      account.isCash ? "text-green-600" : "text-blue-600"
-                    }`}>
+                    <div
+                      className={`text-2xl font-bold mb-1 ${
+                        account.isCash ? "text-green-600" : "text-blue-600"
+                      }`}
+                    >
                       {formatINR(account.currentBalance)}
                     </div>
                     <div className="text-xs text-gray-500">Current balance</div>
@@ -646,13 +664,21 @@ export default function CashBankPage() {
             <div className="flex items-center justify-between px-6 py-4 border-b">
               <div>
                 <h2 className="text-lg font-semibold">
-                  {paymentDirection === "in" ? "Record Payment In" : "Record Payment Out"}
+                  {paymentDirection === "in"
+                    ? "Record Payment In"
+                    : "Record Payment Out"}
                 </h2>
                 <p className="text-sm text-gray-500 mt-1">
-                  This will create a payment record and update the selected account.
+                  This will create a payment record and update the selected
+                  account.
                 </p>
               </div>
-              <button type="button" onClick={closePayment} className="text-2xl text-gray-500" aria-label="Close">
+              <button
+                type="button"
+                onClick={closePayment}
+                className="text-2xl text-gray-500"
+                aria-label="Close"
+              >
                 ×
               </button>
             </div>
@@ -665,7 +691,9 @@ export default function CashBankPage() {
               )}
 
               <div>
-                <label className="block text-sm text-gray-600 mb-1">Cash/Bank Account *</label>
+                <label className="block text-sm text-gray-600 mb-1">
+                  Cash/Bank Account *
+                </label>
                 <select
                   required
                   value={paymentAccountId}
@@ -683,7 +711,9 @@ export default function CashBankPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm text-gray-600 mb-1">Amount *</label>
+                  <label className="block text-sm text-gray-600 mb-1">
+                    Amount *
+                  </label>
                   <input
                     required
                     type="number"
@@ -697,7 +727,9 @@ export default function CashBankPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm text-gray-600 mb-1">Date *</label>
+                  <label className="block text-sm text-gray-600 mb-1">
+                    Date *
+                  </label>
                   <input
                     required
                     type="date"
@@ -709,7 +741,9 @@ export default function CashBankPage() {
               </div>
 
               <div>
-                <label className="block text-sm text-gray-600 mb-1">Payment Method *</label>
+                <label className="block text-sm text-gray-600 mb-1">
+                  Payment Method *
+                </label>
                 <select
                   required
                   value={paymentMethod}
@@ -726,7 +760,9 @@ export default function CashBankPage() {
               </div>
 
               <div>
-                <label className="block text-sm text-gray-600 mb-1">Reference Number</label>
+                <label className="block text-sm text-gray-600 mb-1">
+                  Reference Number
+                </label>
                 <input
                   value={paymentReference}
                   onChange={(event) => setPaymentReference(event.target.value)}
@@ -737,27 +773,40 @@ export default function CashBankPage() {
               </div>
 
               <div>
-                <label className="block text-sm text-gray-600 mb-1">Description / Notes</label>
+                <label className="block text-sm text-gray-600 mb-1">
+                  Description / Notes
+                </label>
                 <textarea
                   value={paymentNotes}
                   onChange={(event) => setPaymentNotes(event.target.value)}
                   maxLength={5000}
                   rows={3}
                   className="w-full border rounded-md px-3 py-2"
-                  placeholder={paymentDirection === "in" ? "Reason for money received" : "Reason for payment"}
+                  placeholder={
+                    paymentDirection === "in"
+                      ? "Reason for money received"
+                      : "Reason for payment"
+                  }
                 />
               </div>
             </div>
 
             <div className="px-6 py-4 border-t flex justify-end gap-3 bg-gray-50">
-              <button type="button" onClick={closePayment} disabled={paymentSaving} className="border px-5 py-2 rounded-md text-sm">
+              <button
+                type="button"
+                onClick={closePayment}
+                disabled={paymentSaving}
+                className="border px-5 py-2 rounded-md text-sm"
+              >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={paymentSaving || activeAccounts.length === 0}
                 className={`px-6 py-2 rounded-md text-sm font-medium text-white disabled:opacity-60 ${
-                  paymentDirection === "in" ? "bg-green-600 hover:bg-green-700" : "bg-red-600 hover:bg-red-700"
+                  paymentDirection === "in"
+                    ? "bg-green-600 hover:bg-green-700"
+                    : "bg-red-600 hover:bg-red-700"
                 }`}
               >
                 {paymentSaving ? "Saving..." : "Save Payment"}
@@ -778,7 +827,12 @@ export default function CashBankPage() {
           >
             <div className="flex items-center justify-between px-6 py-4 border-b">
               <h2 className="text-lg font-semibold">Add Cash/Bank Account</h2>
-              <button type="button" onClick={() => !accountSaving && setShowAccountForm(false)} className="text-2xl text-gray-500" aria-label="Close">
+              <button
+                type="button"
+                onClick={() => !accountSaving && setShowAccountForm(false)}
+                className="text-2xl text-gray-500"
+                aria-label="Close"
+              >
                 ×
               </button>
             </div>
@@ -791,10 +845,14 @@ export default function CashBankPage() {
               )}
 
               <div>
-                <label className="block text-sm text-gray-600 mb-1">Account Type *</label>
+                <label className="block text-sm text-gray-600 mb-1">
+                  Account Type *
+                </label>
                 <select
                   value={accountIsCash ? "cash" : "bank"}
-                  onChange={(event) => setAccountIsCash(event.target.value === "cash")}
+                  onChange={(event) =>
+                    setAccountIsCash(event.target.value === "cash")
+                  }
                   className="w-full border rounded-md px-3 py-2"
                 >
                   <option value="bank">Bank Account</option>
@@ -803,13 +861,19 @@ export default function CashBankPage() {
               </div>
 
               <div>
-                <label className="block text-sm text-gray-600 mb-1">Account Name *</label>
+                <label className="block text-sm text-gray-600 mb-1">
+                  Account Name *
+                </label>
                 <input
                   required
                   maxLength={150}
                   value={accountName}
                   onChange={(event) => setAccountName(event.target.value)}
-                  placeholder={accountIsCash ? "e.g. Cash in Hand" : "e.g. SBI Current Account"}
+                  placeholder={
+                    accountIsCash
+                      ? "e.g. Cash in Hand"
+                      : "e.g. SBI Current Account"
+                  }
                   className="w-full border rounded-md px-3 py-2"
                 />
               </div>
@@ -817,28 +881,62 @@ export default function CashBankPage() {
               {!accountIsCash && (
                 <>
                   <div>
-                    <label className="block text-sm text-gray-600 mb-1">Bank Name</label>
-                    <input value={bankName} onChange={(event) => setBankName(event.target.value)} maxLength={150} className="w-full border rounded-md px-3 py-2" />
+                    <label className="block text-sm text-gray-600 mb-1">
+                      Bank Name
+                    </label>
+                    <input
+                      value={bankName}
+                      onChange={(event) => setBankName(event.target.value)}
+                      maxLength={150}
+                      className="w-full border rounded-md px-3 py-2"
+                    />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm text-gray-600 mb-1">Account Number</label>
-                      <input value={accountNumber} onChange={(event) => setAccountNumber(event.target.value)} maxLength={100} className="w-full border rounded-md px-3 py-2" />
+                      <label className="block text-sm text-gray-600 mb-1">
+                        Account Number
+                      </label>
+                      <input
+                        value={accountNumber}
+                        onChange={(event) =>
+                          setAccountNumber(event.target.value)
+                        }
+                        maxLength={100}
+                        className="w-full border rounded-md px-3 py-2"
+                      />
                     </div>
                     <div>
-                      <label className="block text-sm text-gray-600 mb-1">IFSC</label>
-                      <input value={ifsc} onChange={(event) => setIfsc(event.target.value.toUpperCase())} maxLength={11} className="w-full border rounded-md px-3 py-2 uppercase" />
+                      <label className="block text-sm text-gray-600 mb-1">
+                        IFSC
+                      </label>
+                      <input
+                        value={ifsc}
+                        onChange={(event) =>
+                          setIfsc(event.target.value.toUpperCase())
+                        }
+                        maxLength={11}
+                        className="w-full border rounded-md px-3 py-2 uppercase"
+                      />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-sm text-gray-600 mb-1">Branch</label>
-                    <input value={branch} onChange={(event) => setBranch(event.target.value)} maxLength={150} className="w-full border rounded-md px-3 py-2" />
+                    <label className="block text-sm text-gray-600 mb-1">
+                      Branch
+                    </label>
+                    <input
+                      value={branch}
+                      onChange={(event) => setBranch(event.target.value)}
+                      maxLength={150}
+                      className="w-full border rounded-md px-3 py-2"
+                    />
                   </div>
                 </>
               )}
 
               <div>
-                <label className="block text-sm text-gray-600 mb-1">Opening Balance *</label>
+                <label className="block text-sm text-gray-600 mb-1">
+                  Opening Balance *
+                </label>
                 <input
                   required
                   type="number"
@@ -849,16 +947,26 @@ export default function CashBankPage() {
                   className="w-full border rounded-md px-3 py-2"
                 />
                 <p className="text-xs text-gray-500 mt-1">
-                  Use the actual opening balance. This creates an opening-balance transaction.
+                  Use the actual opening balance. This creates an
+                  opening-balance transaction.
                 </p>
               </div>
             </div>
 
             <div className="px-6 py-4 border-t flex justify-end gap-3 bg-gray-50">
-              <button type="button" onClick={() => setShowAccountForm(false)} disabled={accountSaving} className="border px-5 py-2 rounded-md text-sm">
+              <button
+                type="button"
+                onClick={() => setShowAccountForm(false)}
+                disabled={accountSaving}
+                className="border px-5 py-2 rounded-md text-sm"
+              >
                 Cancel
               </button>
-              <button type="submit" disabled={accountSaving} className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-md text-sm font-medium disabled:opacity-60">
+              <button
+                type="submit"
+                disabled={accountSaving}
+                className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-md text-sm font-medium disabled:opacity-60"
+              >
                 {accountSaving ? "Creating..." : "Create Account"}
               </button>
             </div>
